@@ -36,7 +36,9 @@ impl Settings {
         };
         match item.source {
             Source::Denial(path) => self.kept(path).and_then(Value::as_bool).unwrap_or(start),
-            Source::Own => self.own_on(item),
+            Source::Own => self
+                .idle_power_on(item.key)
+                .unwrap_or_else(|| self.own_on(item)),
             Source::Made => self.values.on(item),
             _ => start,
         }
@@ -102,12 +104,25 @@ impl Settings {
         if item.key == "time.country" {
             return country::available();
         }
+        // The always-on display needs a panel that keeps a picture while
+        // off; the sensor's ring, an under-display sensor too.
+        if item.key == "display.aod" && !crate::lock::always_on_display() {
+            return false;
+        }
+        if item.key == "display.fingerprintDark"
+            && !(crate::lock::always_on_display() && crate::lock::fingerprint_under_display())
+        {
+            return false;
+        }
         // The editor is hosted by the mobile shell. Window size alone
         // also matches large desktop windows, whose shell ignores the action.
         if item.key == "style.lockLayout" {
             let (width, height) = self.window_pixels;
             return std::env::var("DENIAL_SHELL_PROFILE").as_deref() == Ok("mobile")
                 && width.min(height) as f32 / self.scale >= 600.0;
+        }
+        if self.idle_power_applies(item.key) == Some(false) {
+            return false;
         }
         item.only.is_none_or(|(key, options)| {
             catalog::find(key)
@@ -224,7 +239,11 @@ impl Settings {
                 move |document| denial::put(document, path, json!(on)),
                 cx,
             ),
-            Source::Own => self.own_flip(item, cx),
+            Source::Own => {
+                if !self.idle_power_flip(item, cx) {
+                    self.own_flip(item, cx);
+                }
+            }
             Source::Made => {
                 self.values.set(item, on);
                 cx.notify();
@@ -392,6 +411,8 @@ impl Settings {
                     denial::put(document, "animations.panelTravel", json!(32.0));
                     denial::put(document, "animations.windowCloseEffect", json!("implode"));
                     denial::put(document, "animations.animateLockScreen", json!(true));
+                    denial::put(document, "animations.shadeStyle", json!("sheet"));
+                    denial::put(document, "appearance.liquidAnimations", json!(true));
                 }, cx);
             }
             Kind::Action(_) if item.key == "power.reset" => {
@@ -411,8 +432,8 @@ impl Settings {
                     "panelOpacity": 0.5, "cardOpacity": 0.4421052631578947,
                     "transparencyMode": "glass", "backdropBlurLevel": "good",
                     "backdropBlurOpacityThreshold": 0.19, "glass": {},
-                    "applicationThemingEnabled": true, "focusedWindowBorderEnabled": true,
-                    "roundedWindowFrame": false, "windowCornerRadiusScale": 0.5,
+                    "applicationThemingEnabled": true, "liquidAnimations": true,
+                    "focusedWindowBorderEnabled": true, "roundedWindowFrame": false,
                     "focusedWindowOpacity": 1, "unfocusedWindowOpacity": 1,
                     "cursorThemeId": crate::cursor_theme::DEFAULT, "allowClientCursorSurfaces": true,
                 }));
