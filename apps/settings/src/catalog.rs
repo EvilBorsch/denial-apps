@@ -335,7 +335,7 @@ pub static GROUPS: &[Group] = &[
                 id: "display",
                 title: "Display",
                 icon: Icon::Display,
-                summary: "Brightness, appearance, timeout",
+                summary: "Brightness, appearance, timeout, always-on display",
                 content: Content::Display,
             },
             Page {
@@ -389,6 +389,10 @@ pub static GROUPS: &[Group] = &[
                         item("layout.preserveSwap", "Preserve sizes when swapping", Kind::Toggle(true))
                             .denial("layout.scrollingLayoutPreserveSwapSizes")
                             .only("layout.windows", &[2]),
+                        measured(
+                            "layout.columnWidth", "Default column width", "layout.scrollingLayoutDefaultColumnWidth",
+                            0.6, 0.25, 1.0, SliderUnit::Percent,
+                        ).only("layout.windows", &[2]),
                         measured(
                             "layout.wheelSpeed", "Scroll wheel speed", "layout.scrollingLayoutWheelSpeed",
                             1.0, 0.25, 4.0, SliderUnit::Percent,
@@ -565,7 +569,7 @@ pub static GROUPS: &[Group] = &[
                                 "notifications.lockPreview",
                                 &["full", "hidden"],
                             )),
-                            item("notifications.wake", "Wake the screen", Kind::Toggle(true))
+                            item("notifications.wake", "Wake the screen", Kind::Toggle(false))
                                 .detail("When a notification arrives")
                                 .denial("notifications.wakeScreen"),
                         ],
@@ -598,6 +602,20 @@ pub static GROUPS: &[Group] = &[
                             .denial("power.idleLockEnabled"),
                         item("power.lockTimeout", "Idle lock timeout", Kind::Opens)
                             .from(Source::Own).only("power.lock", &[1]),
+                        item("power.idleSleep", "Sleep with", Kind::Opens)
+                            .from(Source::Own),
+                        item("power.suspendMode", "Suspend mode", Kind::Opens)
+                            .from(Source::Own),
+                        item("power.idleInhibit", "Idle inhibition", Kind::Info(""))
+                            .icon(Icon::Info)
+                            .detail("Application activity such as video playback can temporarily pause these timers."),
+                    ]),
+                    // A computer with a battery keeps a set for each power
+                    // source, the tabs choosing which one the card shows; one
+                    // without a battery has the plugged-in set alone.
+                    section("Display and sleep", &[
+                        item("power.idleSource", "", Kind::Segmented(&["Plugged in", "On battery"], 0))
+                            .from(Source::Made),
                         item("power.display", "Turn off display when idle", Kind::Toggle(true))
                             .denial("power.idleDpmsEnabled"),
                         item("power.displayTimeout", "Display-off timeout", Kind::Opens)
@@ -607,11 +625,16 @@ pub static GROUPS: &[Group] = &[
                         item("power.suspendTimeout", "Sleep after the screen turns off", Kind::Opens)
                             .detail("Counted from when the screen turns off: by its timeout, the power button or the cover.")
                             .from(Source::Own).only("power.suspend", &[1]),
-                        item("power.suspendMode", "Suspend mode", Kind::Opens)
+                        // Each follows its plugged-in value until changed.
+                        item("power.batteryDisplay", "Turn off display when idle", Kind::Toggle(true))
                             .from(Source::Own),
-                        item("power.idleInhibit", "Idle inhibition", Kind::Info(""))
-                            .icon(Icon::Info)
-                            .detail("Application activity such as video playback can temporarily pause these timers."),
+                        item("power.batteryDisplayTimeout", "Display-off timeout", Kind::Opens)
+                            .from(Source::Own).only("power.batteryDisplay", &[1]),
+                        item("power.batterySuspend", "Sleep automatically", Kind::Toggle(false))
+                            .from(Source::Own),
+                        item("power.batterySuspendTimeout", "Sleep after the screen turns off", Kind::Opens)
+                            .detail("Counted from when the screen turns off: by its timeout, the power button or the cover.")
+                            .from(Source::Own).only("power.batterySuspend", &[1]),
                     ]),
                     section("Power button", &[
                         item("power.press", "Short press", Kind::Opens).from(Source::Own),
@@ -665,6 +688,9 @@ pub static GROUPS: &[Group] = &[
                         item("style.wallpaper", "Wallpaper", Kind::Opens)
                             .icon(Icon::Photos)
                             .from(Source::Own),
+                        item("style.pauseWallpaper", "Pause live wallpaper under apps", Kind::Toggle(false))
+                            .detail("A moving wallpaper stops while an app is open, even a translucent one")
+                            .denial("appearance.pauseLiveWallpaperUnderApps"),
                         item(
                             "style.accent",
                             "Accent colour",
@@ -737,7 +763,7 @@ pub static GROUPS: &[Group] = &[
                                 .only("style.material", &[0, 1]),
                             measured(
                                 "style.frost", "Frost", "appearance.glass.blurSigma",
-                                10.0, 0.0, 30.0, SliderUnit::Pixels,
+                                15.9, 0.0, 30.0, SliderUnit::Pixels,
                             )
                                 .detail("How much glass blurs")
                                 .only("style.material", &[0]),
@@ -759,6 +785,10 @@ pub static GROUPS: &[Group] = &[
                                 1.0,
                                 SliderUnit::Percent,
                             ).only("style.material", &[0, 1]),
+                            item("style.appsGlass", "Show real glass/blur under apps", Kind::Toggle(true))
+                                .detail("Translucent apps, in front and in recents, show the live wallpaper through them, a moving one too")
+                                .denial("appearance.appsRealGlass")
+                                .only("style.material", &[0, 1]),
                             item(
                                 "style.quality",
                                 "Blur quality",
@@ -787,7 +817,7 @@ pub static GROUPS: &[Group] = &[
                             ).only("style.material", &[0]),
                             measured(
                                 "style.glassTint", "Glass accent tint", "appearance.glass.tintStrength",
-                                0.1, 0.0, 0.4, SliderUnit::Percent,
+                                0.0, 0.0, 0.4, SliderUnit::Percent,
                             ).only("style.material", &[0]),
                             measured(
                                 "style.glassBrightness", "Glass brightness", "appearance.glass.brightness",
@@ -800,11 +830,11 @@ pub static GROUPS: &[Group] = &[
                         &[
                             measured(
                                 "style.glassThickness", "Glass thickness", "appearance.glass.thickness",
-                                25.0, 4.0, 48.0, SliderUnit::Pixels,
+                                30.0, 4.0, 48.0, SliderUnit::Pixels,
                             ).only("style.material", &[0]),
                             measured(
                                 "style.glassRefraction", "Glass refraction", "appearance.glass.refraction",
-                                0.2, 0.0, 1.0, SliderUnit::Percent,
+                                0.4, 0.0, 1.0, SliderUnit::Percent,
                             ).only("style.material", &[0]),
                             measured(
                                 "style.glassDispersion", "Glass dispersion", "appearance.glass.dispersion",
@@ -920,8 +950,14 @@ pub static GROUPS: &[Group] = &[
                                 "style.panelTravel", "Desktop panel travel", "animations.panelTravel",
                                 32.0, 0.0, 96.0, SliderUnit::Pixels,
                             ),
+                            item("style.liquid", "Liquid animations", Kind::Toggle(true))
+                                .detail("Sliders, tiles and the home pill move like water")
+                                .denial("appearance.liquidAnimations"),
                             item("style.closeEffect", "Window close effect", Kind::Choice(&["None", "Fade", "Implode", "Explosion"], 2))
                                 .from(Source::Words("animations.windowCloseEffect", &["none", "fade", "implode", "explosion"])),
+                            item("style.shade", "Phone shade", Kind::Choice(&["Fade in", "Glass sheet"], 1))
+                                .detail("How notifications and quick settings come down on a phone")
+                                .from(Source::Words("animations.shadeStyle", &["fade", "sheet"])),
                             item("style.resetMotion", "Reset animations", Kind::Action("")).from(Source::Own),
                         ],
                     ).under("Motion"),
@@ -994,14 +1030,6 @@ pub static GROUPS: &[Group] = &[
                                 ),
                             )
                             .from(Source::Own),
-                        ],
-                    ),
-                    section(
-                        "Lock screen",
-                        &[
-                            item("security.aod", "Always show the clock", Kind::Toggle(false))
-                                .detail("Uses a little more battery")
-                                .fixed(),
                         ],
                     ),
                 ]),
@@ -1289,16 +1317,25 @@ pub fn set_mobile(present: bool) {
     MOBILE.store(present, Ordering::Relaxed);
 }
 
+/// Whether BlueZ runs here with an adapter, as Settings last found; so
+/// until it has looked. An adapter that is off or blocked counts.
+static BLUETOOTH: AtomicBool = AtomicBool::new(true);
+
+pub fn set_bluetooth(present: bool) {
+    BLUETOOTH.store(present, Ordering::Relaxed);
+}
+
 /// Whether the home screen lists `page` now.
 pub fn shown(page: &Page) -> bool {
     match page.content {
         Content::Hidden(_) => false,
         Content::Wifi => WIFI.load(Ordering::Relaxed),
         Content::Mobile => MOBILE.load(Ordering::Relaxed),
+        Content::Bluetooth => BLUETOOTH.load(Ordering::Relaxed),
         // A hotspot shares over Wi-Fi.
         Content::Unavailable if page.id == "hotspot" => WIFI.load(Ordering::Relaxed),
         Content::Monitor(_) => MONITOR.load(Ordering::Relaxed),
-        Content::Plugins => crate::plugins::command().is_some(),
+        Content::Plugins => crate::plugins::available(),
         Content::Lights => LIGHTS.load(Ordering::Relaxed),
         Content::Developer => DEVELOPER.load(Ordering::Relaxed),
         _ => true,
@@ -1325,6 +1362,23 @@ pub fn find(key: &str) -> Option<&'static Item> {
         .find(|item| item.key == key)
 }
 
+/// The Display page's always-on display, under its screen controls. Only
+/// on a phone whose panel keeps a picture while off; more of the dark
+/// screen's options go here.
+pub static ALWAYS_ON_DISPLAY: &[Section] = &[section(
+    "Always-on display",
+    &[
+        item("display.aod", "Show the clock while locked", Kind::Toggle(true))
+            .detail("The time and date stay on the dark screen. Over a moving wallpaper they stay on black")
+            .denial("lockScreen.alwaysOnDisplay"),
+        item("display.fingerprintDark", "Show the fingerprint sensor", Kind::Toggle(true))
+            .icon(Icon::Fingerprint)
+            .detail("Only the sensor's ring stays on the dark screen, so you know where to touch")
+            .denial("lockScreen.fingerprintWhileDark")
+            .only("display.aod", &[0]),
+    ],
+)];
+
 pub static INPUT_DECK_CONTROLS: &[Section] = &[lead(&[
     measured("displays.deck-keyboard", "Keyboard height", "inputDeck.keyboardHeight", 0.48, 0.30, 0.65, SliderUnit::Percent),
     measured("displays.deck-width", "Touchpad width", "inputDeck.touchpadWidth", 0.62, 0.35, 1.0, SliderUnit::Percent),
@@ -1344,13 +1398,13 @@ pub fn items() -> impl Iterator<Item = (&'static Page, &'static Section, &'stati
             | Content::Android(sections)
             | Content::Monitor(sections) => sections,
             Content::OutputConfiguration => INPUT_DECK_CONTROLS,
+            Content::Display => ALWAYS_ON_DISPLAY,
             Content::Wifi
             | Content::Mobile
             | Content::Location
             | Content::Bluetooth
             | Content::Battery
             | Content::Lights
-            | Content::Display
             | Content::Input
             | Content::Permissions
             | Content::Profile

@@ -1,13 +1,14 @@
 //! Denial's desktop idle policy and power-button preferences.
 
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use gpui::{AppContext, Context, SharedString};
 use serde_json::{Value, json};
 
 use super::panel::screen_off;
 use super::{Dialog, Settings};
-use crate::catalog::Item;
+use crate::catalog::{self, Item};
 use crate::denial;
 
 const MIN: u32 = 30;
@@ -17,6 +18,11 @@ const DISPLAY: (&str, u32) = ("power.idleDpmsTimeoutSeconds", 900);
 /// How long after the screen went dark the system sleeps, whatever turned it
 /// off: Denial counts it from that moment, apart from the other two.
 const SUSPEND: (&str, u32) = ("power.idleSuspendAfterScreenOffSeconds", 900);
+/// On battery; each follows its plugged-in timer until set.
+const BATTERY_DISPLAY: (&str, u32) = ("power.onBattery.idleDpmsTimeoutSeconds", 900);
+const BATTERY_SUSPEND: (&str, u32) = ("power.onBattery.idleSuspendTimeoutSeconds", 900);
+const BATTERY_DISPLAY_ON: &str = "power.onBattery.idleDpmsEnabled";
+const BATTERY_SUSPEND_ON: &str = "power.onBattery.idleSuspendEnabled";
 const TIMERS: &[u32] = &[
     30, 60, 120, 180, 300, 600, 900, 960, 1200, 1800, 2700, 3600, 5400, 7200,
 ];
@@ -29,6 +35,11 @@ const MODES: &[(&str, &str)] = &[
     ("s2idle", "Suspend to idle"),
     ("shallow", "Standby"),
     ("deep", "Suspend to RAM"),
+];
+const SLEEPS: &[(&str, &str)] = &[
+    ("suspend", "Suspend"),
+    ("hibernate", "Hibernate"),
+    ("suspendThenHibernate", "Suspend then hibernate"),
 ];
 const PRESS: &[(&str, &str)] = &[
     ("dpms", "Turn off display"),
@@ -49,7 +60,47 @@ fn timer_for(key: &str) -> Option<(&'static str, u32)> {
         "power.lockTimeout" => Some(LOCK),
         "power.displayTimeout" => Some(DISPLAY),
         "power.suspendTimeout" => Some(SUSPEND),
+        "power.batteryDisplayTimeout" => Some(BATTERY_DISPLAY),
+        "power.batterySuspendTimeout" => Some(BATTERY_SUSPEND),
         _ => None,
+    }
+}
+
+/// The plugged-in timer a battery timer shows until it is set.
+fn follows(timer: (&'static str, u32)) -> Option<(&'static str, u32)> {
+    if timer == BATTERY_DISPLAY {
+        Some(DISPLAY)
+    } else if timer == BATTERY_SUSPEND {
+        Some(SUSPEND)
+    } else {
+        None
+    }
+}
+
+/// Which deeper sleeps logind offers here, as Settings last found: one bit
+/// for hibernate, one for suspend then hibernate.
+static DEEPER_SLEEPS: AtomicU8 = AtomicU8::new(0);
+const HIBERNATE: u8 = 1;
+const SUSPEND_THEN_HIBERNATE: u8 = 2;
+
+/// Asks logind once which deeper sleeps it offers.
+pub(super) async fn probe_sleeps() {
+    let mut found = 0;
+    if can("CanHibernate").await {
+        found |= HIBERNATE;
+    }
+    if can("CanSuspendThenHibernate").await {
+        found |= SUSPEND_THEN_HIBERNATE;
+    }
+    DEEPER_SLEEPS.store(found, Ordering::Relaxed);
+}
+
+fn offered(word: &str) -> bool {
+    let sleeps = DEEPER_SLEEPS.load(Ordering::Relaxed);
+    match word {
+        "hibernate" => sleeps & HIBERNATE != 0,
+        "suspendThenHibernate" => sleeps & SUSPEND_THEN_HIBERNATE != 0,
+        _ => true,
     }
 }
 
@@ -62,6 +113,7 @@ fn choice_for(
 )> {
     match key {
         "power.suspendMode" => Some(("power.suspendMode", "deep", MODES)),
+        "power.idleSleep" => Some(("power.idleSleep", "suspend", SLEEPS)),
         "power.press" => Some(("power.powerButtonAction", "dpms", PRESS)),
         "power.hold" => Some(("power.powerButtonLongPressAction", "nothing", HOLD)),
         _ => None,
@@ -70,18 +122,18 @@ fn choice_for(
 
 /// A timer as the document holds it. Each stands alone: sleep counts from
 /// the screen going dark, so it is held neither above the display timeout
-/// nor above the lock.
-fn seconds(document: &Value, (path, fallback): (&str, u32)) -> u32 {
-    denial::at(document, path)
-        .as_u64()
-        .map_or(fallback, |seconds| {
-            seconds.clamp(u64::from(MIN), u64::from(MAX)) as u32
-        })
+/// nor above the lock. Battery timers follow their plugged-in timer until set.
+fn seconds(document: &Value, timer: (&'static str, u32)) -> u32 {
+    let (path, fallback) = timer;
+    match denial::at(document, path).as_u64() {
+        Some(seconds) => seconds.clamp(u64::from(MIN), u64::from(MAX)) as u32,
+        None => follows(timer).map_or(fallback, |plugged| seconds(document, plugged)),
+    }
 }
 
 /// The values a timer offers: its list and the one it holds now.
 fn timer_choices(timer: (&str, u32), current: u32) -> Vec<u32> {
-    let listed = if timer == SUSPEND {
+    let listed = if timer == SUSPEND || timer == BATTERY_SUSPEND {
         SUSPEND_TIMERS
     } else {
         TIMERS
@@ -93,7 +145,7 @@ fn timer_choices(timer: (&str, u32), current: u32) -> Vec<u32> {
     choices
 }
 
-async fn can_hibernate() -> bool {
+async fn can(method: &str) -> bool {
     let Ok(bus) = zbus::Connection::system().await else {
         return false;
     };
@@ -102,7 +154,7 @@ async fn can_hibernate() -> bool {
             Some("org.freedesktop.login1"),
             "/org/freedesktop/login1",
             Some("org.freedesktop.login1.Manager"),
-            "CanHibernate",
+            method,
             &(),
         )
         .await
@@ -113,6 +165,76 @@ async fn can_hibernate() -> bool {
 }
 
 impl Settings {
+    /// Whether this computer has a battery of its own: then its display-off
+    /// and sleep come in a plugged-in and an on-battery set.
+    fn has_battery(&self) -> bool {
+        self.power
+            .state
+            .as_ref()
+            .is_some_and(|state| state.battery.is_some())
+    }
+
+    /// Whether a Power page row shows on this computer; None for rows of
+    /// other pages.
+    pub(super) fn idle_power_applies(&self, key: &str) -> Option<bool> {
+        // The battery tab is open, on a computer with a battery.
+        let on_battery_tab = || {
+            self.has_battery()
+                && catalog::find("power.idleSource")
+                    .is_some_and(|tabs| self.values.picked(tabs) == 1)
+        };
+        Some(match key {
+            "power.idleSource" => self.has_battery(),
+            "power.display" | "power.displayTimeout" | "power.suspend" | "power.suspendTimeout" => {
+                !on_battery_tab()
+            }
+            "power.batteryDisplay"
+            | "power.batteryDisplayTimeout"
+            | "power.batterySuspend"
+            | "power.batterySuspendTimeout" => on_battery_tab(),
+            // Only where logind offers more than suspend, or one is set.
+            "power.idleSleep" => {
+                DEEPER_SLEEPS.load(Ordering::Relaxed) != 0
+                    || self
+                        .kept("power.idleSleep")
+                        .is_some_and(|value| value != "suspend")
+            }
+            _ => return None,
+        })
+    }
+
+    /// The on-battery toggles, which follow their plugged-in ones until set.
+    pub(super) fn idle_power_on(&self, key: &str) -> Option<bool> {
+        let (battery, plugged, start) = match key {
+            "power.batteryDisplay" => (BATTERY_DISPLAY_ON, "power.idleDpmsEnabled", true),
+            "power.batterySuspend" => (BATTERY_SUSPEND_ON, "power.idleSuspendEnabled", false),
+            _ => return None,
+        };
+        Some(
+            self.kept(battery)
+                .or_else(|| self.kept(plugged))
+                .and_then(Value::as_bool)
+                .unwrap_or(start),
+        )
+    }
+
+    pub(super) fn idle_power_flip(&mut self, item: &'static Item, cx: &mut Context<Self>) -> bool {
+        let Some(on) = self.idle_power_on(item.key) else {
+            return false;
+        };
+        let path = if item.key == "power.batteryDisplay" {
+            BATTERY_DISPLAY_ON
+        } else {
+            BATTERY_SUSPEND_ON
+        };
+        self.change(
+            item.title,
+            move |document| denial::put(document, path, json!(!on)),
+            cx,
+        );
+        true
+    }
+
     pub(super) fn idle_power_value(&self, key: &str) -> Option<SharedString> {
         if let Some(timer) = timer_for(key) {
             let value = self
@@ -183,11 +305,11 @@ impl Settings {
                     })
                     .collect()
             } else {
-                let hibernate = can_hibernate().await;
+                probe_sleeps().await;
                 choices
                     .iter()
                     .copied()
-                    .filter(|(word, _)| *word != "hibernate" || hibernate)
+                    .filter(|(word, _)| offered(word))
                     .collect()
             };
             let _ = this.update(cx, |view, cx| {
@@ -238,9 +360,11 @@ impl Settings {
                     ("power.powerButtonAction", "dpms"),
                     ("power.powerButtonLongPressAction", "nothing"),
                     ("power.suspendMode", "deep"),
+                    ("power.idleSleep", "suspend"),
                 ] {
                     denial::put(document, path, json!(default));
                 }
+                denial::put(document, "power.onBattery", json!({}));
             },
             cx,
         );
