@@ -93,6 +93,9 @@ fn app(fields: &HashMap<String, String>, dirs: &[PathBuf]) -> App {
         Language::Chinese => ["Name[zh_CN]", "Name[zh]", "Name"]
             .into_iter()
             .find_map(|key| fields.get(key)),
+        Language::Russian => ["Name[ru_RU]", "Name[ru]", "Name"]
+            .into_iter()
+            .find_map(|key| fields.get(key)),
         Language::English => fields.get("Name"),
     };
     App {
