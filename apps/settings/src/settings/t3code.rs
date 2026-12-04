@@ -107,7 +107,7 @@ impl Settings {
         ));
 
         let action_title: &'static str = if self.t3code.busy {
-            "Выполняется сборка T3 Code..."
+            "Загрузка обновления T3 Code..."
         } else if status.installed {
             "Обновить T3 Code из main"
         } else {
@@ -118,9 +118,9 @@ impl Settings {
         } else if let Some(msg) = &self.t3code.notice {
             msg.clone().into()
         } else if status.installed {
-            "Подтянет свежий main из github.com/EvilBorsch/t3code и пересоберёт".into()
+            "Проверит свежий релиз EvilBorsch/t3code и установит OTA-обновление".into()
         } else {
-            "Клонирует github.com/EvilBorsch/t3code (main), соберёт и добавит ярлык".into()
+            "Скачает arm64-пакет EvilBorsch/t3code и настроит OTA-обновления".into()
         };
         let action_row = self.row(
             "t3code.install-or-update",
@@ -364,7 +364,7 @@ impl Settings {
 
         self.t3code.busy = true;
         self.t3code.error = None;
-        self.t3code.notice = Some("Клонирование и сборка EvilBorsch/t3code...".to_owned());
+        self.t3code.notice = Some("Проверка и загрузка OTA-обновления EvilBorsch/t3code...".to_owned());
         cx.notify();
 
         cx.spawn(async move |this, cx| {
@@ -376,8 +376,8 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 view.t3code.busy = false;
                 match result {
-                    Ok(commit) => {
-                        view.t3code.notice = Some(format!("Готово (коммит {commit})"));
+                    Ok(version) => {
+                        view.t3code.notice = Some(format!("Готово ({version})"));
                         view.t3code.error = None;
                         view.refresh_t3code(cx);
                     }
