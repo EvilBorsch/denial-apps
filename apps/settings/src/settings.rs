@@ -29,6 +29,7 @@ mod parts;
 mod permissions;
 mod position;
 mod phone;
+mod plugin_options;
 mod plugins;
 mod profile;
 mod scales;
@@ -116,6 +117,10 @@ enum Screen {
     AndroidApp {
         package: SharedString,
     },
+    /// The options of one plugin, by its page's id.
+    PluginOptions {
+        page: SharedString,
+    },
     /// Battery and charging: the level, the charge limit and bypass
     /// charging, opened from Power or from Battery.
     Charging {
@@ -138,6 +143,7 @@ impl PartialEq for Screen {
             (Screen::Network { id: a, .. }, Screen::Network { id: b, .. }) => a == b,
             (Screen::Device { path: a }, Screen::Device { path: b }) => a == b,
             (Screen::AndroidApp { package: a }, Screen::AndroidApp { package: b }) => a == b,
+            (Screen::PluginOptions { page: a }, Screen::PluginOptions { page: b }) => a == b,
             _ => false,
         }
     }
@@ -158,6 +164,7 @@ impl Screen {
             Screen::Zones => "zones",
             Screen::Countries => "countries",
             Screen::AndroidApp { .. } => "android-app",
+            Screen::PluginOptions { .. } => "plugin-options",
             Screen::Charging { .. } => "charging",
         }
     }
@@ -353,7 +360,7 @@ enum Dialog {
     OutputPosition { name: String },
     ProfilePhoto { image: std::sync::Arc<gpui::Image> },
     TextEdit {
-        title: &'static str,
+        title: SharedString,
         detail: &'static str,
         valid: Rc<dyn Fn(&str) -> bool>,
         save: Rc<dyn Fn(&mut Settings, String, &mut Context<Settings>)>,
@@ -637,6 +644,7 @@ pub struct Settings {
     searching: bool,
     permissions: permissions::Permissions,
     plugins: plugins::Plugins,
+    plugin_options: plugin_options::PluginOptions,
     developer: developer::Developer,
     profile: profile::Profile,
     environment_scope: Option<String>,
@@ -923,6 +931,7 @@ impl Settings {
             searching: false,
             permissions: permissions::Permissions::default(),
             plugins: plugins::Plugins::default(),
+            plugin_options: plugin_options::PluginOptions::default(),
             developer,
             profile: profile::Profile::default(),
             environment_scope: None,
@@ -1153,6 +1162,7 @@ impl Settings {
         let sleeps = this.clone();
         cx.spawn(async move |cx| {
             idle_power::probe_sleeps().await;
+            crate::light_sensor::probe().await;
             let _ = sleeps.update(cx, |_, cx| cx.notify());
         })
         .detach();
@@ -1250,6 +1260,7 @@ impl Settings {
         self.follow_permissions(cx);
         self.follow_locating(cx);
         self.follow_plugins(cx);
+        self.follow_plugin_options(cx);
         self.follow_developer(cx);
         self.follow_profile(cx);
         self.follow_shortcuts(cx);
@@ -1413,6 +1424,9 @@ impl Settings {
             }
             Screen::AndroidApp { .. } => {
                 catalog::page("android").map_or(Screen::Home, Screen::Page)
+            }
+            Screen::PluginOptions { .. } => {
+                catalog::page("plugins").map_or(Screen::Home, Screen::Page)
             }
             Screen::Charging { from_battery } => {
                 catalog::page(if *from_battery { "battery" } else { "power" })
@@ -1645,6 +1659,7 @@ impl Settings {
             Screen::Zones => self.zones_screen(layer, cx),
             Screen::Countries => self.countries_screen(layer, cx),
             Screen::AndroidApp { package } => self.android_app_screen(package, layer, cx),
+            Screen::PluginOptions { page } => self.plugin_options_screen(page, layer, cx),
             Screen::Charging { from_battery } => self.charging_screen(*from_battery, layer, cx),
         }
     }
@@ -1882,6 +1897,7 @@ impl Settings {
             Screen::Zones => "Time zone".into(),
             Screen::Countries => "Country or region".into(),
             Screen::Charging { .. } => "Battery and charging".into(),
+            Screen::PluginOptions { page } => self.plugin_page_title(page),
             Screen::AndroidApp { package } => self
                 .android_app(package)
                 .map(|app| app.name.clone().into())

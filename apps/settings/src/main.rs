@@ -16,6 +16,7 @@ mod flow;
 mod glibc;
 mod instance;
 mod language;
+mod light_sensor;
 mod lights;
 mod location;
 mod lock;
