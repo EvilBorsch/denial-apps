@@ -209,6 +209,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     // Wallpaper and style: the shell's corners and the windows'.
     ("Interface roundness", "Скругление интерфейса"),
     ("Show window frames", "Показывать рамки окон"),
+    ("Focus follows the cursor", "Фокус следует за курсором"),
     ("The shell's panels and cards", "Панели и карточки оболочки"),
     ("Window appearance", "Вид окон"),
     ("Rounded window corners and border", "Скруглённые углы и рамка окон"),
@@ -218,6 +219,24 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ),
     ("Window roundness", "Скругление окон"),
     ("Focused-window border", "Выделять рамку активного окна"),
+    ("Allow transparent windows", "Разрешить прозрачные окна"),
+    (
+        "Stays at 100% until you allow transparent windows",
+        "Остаётся 100%, пока вы не разрешите прозрачные окна",
+    ),
+    (
+        "Attention: this device has little memory",
+        "Внимание: на этом устройстве мало памяти",
+    ),
+    (
+        "Transparent windows need a lot of it. They can make this device slow, and apps or Denial itself may crash. Are you sure?",
+        "Прозрачным окнам требуется много памяти. Из-за них устройство может тормозить, а приложения или сам Denial — аварийно завершаться. Вы уверены?",
+    ),
+    ("I understand", "Я понимаю"),
+    (
+        "You allowed transparent windows on a device with little memory. They can make it slow or crash it.",
+        "Вы разрешили прозрачные окна на устройстве с малым объёмом памяти. Из-за них система может тормозить или падать.",
+    ),
     // Short enough for the side list: the full «Экран блокировки и
     // безопасность» was cut there.
     ("Lock screen and security", "Блокировка и защита"),
@@ -434,6 +453,14 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Denial, который управляет экраном, не отвечает",
     ),
     ("Brightness", "Яркость"),
+    ("Automatic brightness", "Автояркость"),
+    ("Follow the light around you", "Подстраивать под освещение вокруг"),
+    (
+        "Setting the brightness yourself makes it brighter or darker in every light",
+        "Ручная настройка делает экран ярче или темнее при любом освещении",
+    ),
+    ("Home screen", "Домашний экран"),
+    ("App name size", "Размер названий приложений"),
     ("Appearance", "Оформление"),
     ("Dark", "Тёмная"),
     ("Light", "Светлая"),
@@ -895,6 +922,8 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Could not connect", "Не удалось подключиться"),
     // Plugins and Developer.
     ("Plugins", "Плагины"),
+    ("Plugin settings", "Настройки плагинов"),
+    ("This plugin is not running.", "Этот плагин не запущен."),
     (
         "What your desktop is built from",
         "Из чего состоит ваш рабочий стол",

@@ -131,7 +131,7 @@ impl Settings {
         }
         parts.push(screen);
         // Each section shows only where the device has what it needs.
-        parts.extend(self.page(crate::catalog::ALWAYS_ON_DISPLAY, layer, cx));
+        parts.extend(self.page(crate::catalog::DISPLAY_SETTINGS, layer, cx));
         parts
     }
 
