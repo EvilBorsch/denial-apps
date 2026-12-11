@@ -972,6 +972,18 @@ pub static GROUPS: &[Group] = &[
                                 .detail("Clock place and size, PIN pad side")
                                 .from(Source::Own),
                             item(
+                                "style.clockStyle",
+                                "Clock style",
+                                Kind::Choice(
+                                    &["Classic", "Editorial", "Stacked", "Compact", "Monospace"],
+                                    0,
+                                ),
+                            )
+                            .from(Source::Words(
+                                "lockScreen.clockStyle",
+                                &["classic", "editorial", "stacked", "compact", "mono"],
+                            )),
+                            item(
                                 "style.systemStatus",
                                 "Show system status",
                                 Kind::Toggle(true),
@@ -1140,13 +1152,18 @@ pub static GROUPS: &[Group] = &[
                     section(
                         "Keyboard",
                         &[
-                            item("language.correct", "Autocorrect", Kind::Toggle(false)).fixed(),
+                            item("language.layout", "Keyboard layout", Kind::Opens)
+                                .from(Source::Own),
+                            item("language.suggestions", "Suggestion languages", Kind::Opens)
+                                .from(Source::Own),
+                            item("language.correct", "Autocorrect", Kind::Toggle(true))
+                                .denial("osk.autocorrect"),
                             item(
                                 "language.popup",
                                 "Show the key you press",
-                                Kind::Toggle(false),
+                                Kind::Toggle(true),
                             )
-                            .fixed(),
+                            .denial("osk.keyPopup"),
                             item("language.height", "Keyboard height", Kind::Slider(0.5)).fixed(),
                         ],
                     ),
@@ -1156,7 +1173,7 @@ pub static GROUPS: &[Group] = &[
                 id: "time",
                 title: "Date and time",
                 icon: Icon::Recent,
-                summary: "Time zone, 24-hour clock",
+                summary: "Time zone, 24-hour clock, weather",
                 content: Content::Settings(&[
                     lead(&[
                         item("time.auto", "Set the time by itself", Kind::Toggle(true))
@@ -1182,9 +1199,42 @@ pub static GROUPS: &[Group] = &[
                     ),
                     section(
                         "Region",
-                        &[item("time.country", "Country or region", Kind::Opens)
-                            .icon(Icon::Wifi)
-                            .from(Source::Own)],
+                        &[
+                            item("time.country", "Country or region", Kind::Opens)
+                                .icon(Icon::Wifi)
+                                .from(Source::Own),
+                            item(
+                                "time.temperatureUnit",
+                                "Temperature unit",
+                                Kind::Segmented(&["°C", "°F"], 0),
+                            )
+                            .from(Source::Words(
+                                "localization.temperatureUnit",
+                                &["celsius", "fahrenheit"],
+                            )),
+                        ],
+                    ),
+                    section(
+                        "Weather",
+                        &[
+                            item(
+                                "time.weatherMode",
+                                "Weather",
+                                Kind::Segmented(&["Off", "Automatic", "Manual"], 0),
+                            )
+                            .detail("Provided over D-Bus (org.denialwm.Weather)")
+                            .from(Source::Words("weather.mode", &["off", "auto", "manual"])),
+                            item("time.weatherCountry", "Country", Kind::Opens)
+                                .icon(Icon::Location)
+                                .from(Source::Own)
+                                .only("time.weatherMode", &[2]),
+                            item("time.weatherCity", "City", Kind::Opens)
+                                .from(Source::Own)
+                                .only("time.weatherMode", &[2]),
+                            item("time.weatherStatus", "Provider", Kind::Info(""))
+                                .from(Source::Own)
+                                .only("time.weatherMode", &[1, 2]),
+                        ],
                     ),
                 ]),
             },

@@ -37,8 +37,10 @@ impl Settings {
         self.reading_clock = Some(cx.spawn(async move |this, cx| {
             loop {
                 let state = clock::read().await;
+                let weather = crate::weather::read().await;
                 let taken = this.update(cx, |view, cx| {
                     view.clock = state;
+                    view.weather = weather;
                     cx.notify();
                 });
                 if taken.is_err() {
@@ -161,6 +163,10 @@ impl Settings {
             denial::put(document, "localization.locale", json!("system"));
             if reset {
                 denial::put(document, "localization.twentyFourHourClock", json!(true));
+                denial::put(document, "osk.predictionLanguages", json!(["en"]));
+                denial::put(document, "osk.activePredictionLanguage", json!(null));
+                denial::put(document, "osk.autocorrect", json!(true));
+                denial::put(document, "osk.keyPopup", json!(true));
             }
         }, cx);
     }
@@ -216,6 +222,62 @@ impl Settings {
                 Some(code) => country::name(code).into(),
                 None => tr("Not set").into(),
             }),
+            "time.weatherCountry" => {
+                let code = self
+                    .kept("weather.country")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                Some(match code {
+                    Some(code) => {
+                        let name = country::name(code);
+                        if name.is_empty() {
+                            code.to_owned().into()
+                        } else {
+                            name.into()
+                        }
+                    }
+                    None => tr("Not set").into(),
+                })
+            }
+            "time.weatherCity" => {
+                let city = self
+                    .kept("weather.city")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                Some(match city {
+                    Some(city) => city.to_owned().into(),
+                    None => tr("Not set").into(),
+                })
+            }
+            "time.weatherStatus" => {
+                let fahrenheit = self
+                    .kept("localization.temperatureUnit")
+                    .and_then(Value::as_str)
+                    == Some("fahrenheit");
+                Some(crate::weather::format_status(self.weather.as_ref(), fahrenheit).into())
+            }
+            "language.layout" => {
+                let (layout, variant) =
+                    language::active_keyboard_layout(self.kept("keyboard.layouts"));
+                Some(language::keyboard_layout_name(&layout, &variant).into())
+            }
+            "language.suggestions" => {
+                let selected = language::selected_prediction_languages(
+                    self.kept("osk.predictionLanguages"),
+                );
+                Some(if selected.is_empty() {
+                    tr("Off").into()
+                } else {
+                    selected
+                        .iter()
+                        .map(|code| language::prediction_language_name(code))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                        .into()
+                })
+            }
             _ => None,
         }
     }
@@ -229,8 +291,21 @@ impl Settings {
                 self.country_field.update(cx, |input, cx| input.clear(cx));
                 self.open(Screen::Countries, window, cx);
             }
+            "time.weatherCountry" => {
+                self.country_field.update(cx, |input, cx| input.clear(cx));
+                self.open(Screen::WeatherCountries, window, cx);
+            }
+            "time.weatherCity" => self.ask_weather_city(window, cx),
             "time.date" => self.ask_clock(true, None, window, cx),
             "time.time" => self.ask_clock(false, None, window, cx),
+            "language.layout" => {
+                self.layout_field.update(cx, |input, cx| input.clear(cx));
+                self.open(Screen::KeyboardLayouts, window, cx);
+            }
+            "language.suggestions" => {
+                self.prediction_languages = language::prediction_languages();
+                self.open(Screen::SuggestionLanguages, window, cx);
+            }
             "style.lockLayout" => self.edit_lock_screen(cx),
             _ => {}
         }
@@ -360,9 +435,28 @@ impl Settings {
 
     /// The countries to pick from, the search field over them: the one set
     /// first, else the time zone's.
-    pub(super) fn countries_screen(&self, layer: Layer, cx: &mut Context<Self>) -> Vec<Div> {
+    pub(super) fn countries_screen(
+        &self,
+        weather: bool,
+        layer: Layer,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
         let typed = self.country_field.read(cx).text().to_owned();
-        let first = self.country.or_else(|| {
+        let current = if weather {
+            let kept = self
+                .kept("weather.country")
+                .and_then(Value::as_str)
+                .map(str::trim);
+            kept.and_then(|code| {
+                COUNTRIES
+                    .iter()
+                    .find(|(each, _, _)| each.eq_ignore_ascii_case(code))
+                    .map(|(each, _, _)| *each)
+            })
+        } else {
+            self.country
+        };
+        let first = current.or_else(|| {
             self.clock
                 .as_ref()
                 .and_then(|state| country::for_zone(&state.zone))
@@ -388,18 +482,216 @@ impl Settings {
         let mut parts = vec![div().child(field)];
         if !codes.is_empty() {
             parts.push(self.rows_island(codes.into_iter(), 0., |code, ends| {
-                let picked = self.country == Some(code);
+                let picked = current == Some(code);
                 let row = self
                     .row(code, None, country::name(code), None, ends)
                     .child(self.radio(picked));
                 self.live(row, layer.live() && !picked, cx, move |this, window, cx| {
                     let back = Self::parent(&this.screen);
                     this.open_at(back, true, window, cx);
-                    this.set_country(code, cx);
+                    if weather {
+                        this.set_weather_country(code, cx);
+                    } else {
+                        this.set_country(code, cx);
+                    }
                 })
             }));
         }
         parts
+    }
+
+    pub(super) fn set_weather_country(&mut self, code: &'static str, cx: &mut Context<Self>) {
+        self.change(
+            "Country",
+            move |document| {
+                denial::put(document, "weather.country", json!(code));
+            },
+            cx,
+        );
+    }
+
+    pub(super) fn ask_weather_city(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self
+            .kept("weather.city")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        self.city_field
+            .update(cx, |input, cx| input.set_text(current, cx));
+        self.show(Dialog::WeatherCity, cx);
+        window.focus(&self.city_field.focus_handle(cx), cx);
+    }
+
+    pub(super) fn set_weather_city(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let city = self.city_field.read(cx).text().trim().to_owned();
+        self.dismiss(window, cx);
+        self.change(
+            "City",
+            move |document| {
+                denial::put(document, "weather.city", json!(city));
+            },
+            cx,
+        );
+    }
+
+    /// Available on-screen keyboard word suggestion languages, toggled on or
+    /// off independently.
+    pub(super) fn suggestion_languages_screen(
+        &self,
+        layer: Layer,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        let selected =
+            language::selected_prediction_languages(self.kept("osk.predictionLanguages"));
+        let mut codes = self.prediction_languages.clone();
+        for code in &selected {
+            if !codes.contains(code) {
+                codes.push(code.clone());
+            }
+        }
+        vec![self.rows_island(codes.into_iter(), 0., |code, ends| {
+            let enabled = selected.contains(&code);
+            let name = language::prediction_language_name(&code).to_owned();
+            let subtitle = (name != code).then(|| SharedString::from(code.to_uppercase()));
+            let row = self
+                .row(
+                    SharedString::from(format!("suggestion-lang-{code}")),
+                    None,
+                    name,
+                    subtitle,
+                    ends,
+                )
+                .child(self.toggle(enabled));
+            self.live(row, layer.live(), cx, move |this, _, cx| {
+                this.toggle_prediction_language(&code, cx);
+            })
+        })]
+    }
+
+    fn toggle_prediction_language(&mut self, code: &str, cx: &mut Context<Self>) {
+        let mut next =
+            language::selected_prediction_languages(self.kept("osk.predictionLanguages"));
+        if let Some(pos) = next.iter().position(|existing| existing == code) {
+            next.remove(pos);
+        } else {
+            if next.len() >= language::MAX_PREDICTION_LANGUAGES {
+                return self.note(
+                    tr("Up to 8 suggestion languages can be active at once"),
+                    cx,
+                );
+            }
+            next.push(code.to_owned());
+        }
+        self.change(
+            "Suggestion languages",
+            move |document| {
+                denial::put(document, "osk.predictionLanguages", json!(next));
+                let active = denial::at(document, "osk.activePredictionLanguage")
+                    .as_str()
+                    .map(str::to_ascii_lowercase);
+                if next.len() <= 1
+                    || active.is_some_and(|code| !next.contains(&code))
+                {
+                    denial::put(document, "osk.activePredictionLanguage", json!(null));
+                }
+            },
+            cx,
+        );
+    }
+
+    /// Searchable list of keyboard layouts; picking one makes it the active
+    /// XKB layout for both the on-screen keyboard and physical keyboards.
+    pub(super) fn keyboard_layouts_screen(
+        &self,
+        layer: Layer,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        let typed = self.layout_field.read(cx).text().to_owned();
+        let (current_layout, current_variant) =
+            language::active_keyboard_layout(self.kept("keyboard.layouts"));
+        let mut choices: Vec<language::KeyboardLayoutChoice> = language::KEYBOARD_LAYOUTS
+            .iter()
+            .copied()
+            .filter(|choice| language::keyboard_layout_matches(choice, &typed))
+            .collect();
+        if typed.trim().is_empty()
+            && let Some(pos) = choices.iter().position(|choice| {
+                choice.layout == current_layout && choice.variant == current_variant
+            })
+        {
+            let active = choices.remove(pos);
+            choices.insert(0, active);
+        }
+        let field = div()
+            .id("layout-field")
+            .flex()
+            .child(self.field(
+                icon(Icon::Search, px(ICON), solid(self.look.palette.secondary)),
+                &self.layout_field,
+            ))
+            .on_click(cx.listener(|this, _, window, cx| {
+                window.focus(&this.layout_field.focus_handle(cx), cx);
+            }));
+        let mut parts = vec![div().child(field)];
+        if !choices.is_empty() {
+            parts.push(self.rows_island(choices.into_iter(), 0., |choice, ends| {
+                let picked =
+                    choice.layout == current_layout && choice.variant == current_variant;
+                let id = if choice.variant.is_empty() {
+                    format!("kbd-layout-{}", choice.layout)
+                } else {
+                    format!("kbd-layout-{}-{}", choice.layout, choice.variant)
+                };
+                let row = self
+                    .row(
+                        SharedString::from(id),
+                        None,
+                        choice.name,
+                        Some(choice.detail.into()),
+                        ends,
+                    )
+                    .child(self.radio(picked));
+                self.live(row, layer.live() && !picked, cx, move |this, window, cx| {
+                    let back = Self::parent(&this.screen);
+                    this.open_at(back, true, window, cx);
+                    this.pick_keyboard_layout(choice.layout, choice.variant, cx);
+                })
+            }));
+        }
+        parts
+    }
+
+    fn pick_keyboard_layout(
+        &mut self,
+        layout: &'static str,
+        variant: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        let link = self.denial.link.clone();
+        cx.spawn(async move |this, cx| {
+            let applied = async {
+                let mut snapshot = link.keyboard().await?;
+                language::apply_keyboard_layout_choice(&mut snapshot.settings, layout, variant);
+                link.set_keyboard(snapshot.revision, &snapshot.settings).await
+            }
+            .await;
+            let _ = this.update(cx, |view, cx| {
+                match applied {
+                    Ok(snapshot) => {
+                        view.input.take_keyboard(snapshot, cx);
+                    }
+                    Err(error) => {
+                        view.note(
+                            tr("Could not change the keyboard layout: {why}")
+                                .replace("{why}", &error.0),
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Sets the country the Wi-Fi rules follow.
