@@ -933,6 +933,70 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Live UI development, builds, recovery",
         "Разработка интерфейса на лету, сборки, восстановление",
     ),
+    // Wi-Fi location (v0.7.0).
+    ("Wi-Fi location", "Местоположение по Wi-Fi"),
+    (
+        "Faster, indoors too. Sends the Wi-Fi networks nearby to Positon, an online service.",
+        "Быстрее и работает в помещении. Отправляет список ближайших сетей Wi-Fi в онлайн-сервис Positon.",
+    ),
+    (
+        "Could not change Wi-Fi location",
+        "Не удалось изменить местоположение по Wi-Fi",
+    ),
+    // Keyboard layout picker and suggestion languages (v0.7.0).
+    ("Keyboard layout", "Раскладка клавиатуры"),
+    ("Search layouts", "Поиск раскладок"),
+    (
+        "Could not change the keyboard layout: {why}",
+        "Не удалось сменить раскладку клавиатуры: {why}",
+    ),
+    ("Suggestion languages", "Языки подсказок"),
+    (
+        "Up to 8 suggestion languages can be active at once",
+        "Одновременно можно выбрать до 8 языков подсказок",
+    ),
+    // Lock screen clock styles and preview (v0.7.0).
+    (
+        "Customize tablet lock screen",
+        "Настроить экран блокировки планшета",
+    ),
+    (
+        "Clock place and size, PIN pad side",
+        "Расположение и размер часов, сторона ввода PIN",
+    ),
+    ("Clock style", "Стиль часов"),
+    ("Classic", "Классический"),
+    ("Editorial", "Журнальный"),
+    ("Stacked", "В две строки"),
+    ("Compact", "Компактный"),
+    ("Monospace", "Моноширинный"),
+    ("Show system status", "Показывать состояние системы"),
+    ("Thursday, 10 December", "Четверг, 10 декабря"),
+    // Date and time, Region, and Weather (v0.7.0).
+    (
+        "Time zone, 24-hour clock, weather",
+        "Часовой пояс, 24-часовой формат, погода",
+    ),
+    ("Region", "Регион"),
+    ("Country or region", "Страна или регион"),
+    ("Temperature unit", "Единицы температуры"),
+    ("Weather", "Погода"),
+    ("Automatic", "Авто"),
+    ("Manual", "Вручную"),
+    (
+        "Provided over D-Bus (org.denialwm.Weather)",
+        "Через службу D-Bus (org.denialwm.Weather)",
+    ),
+    ("Country", "Страна"),
+    ("City", "Город"),
+    ("City name", "Название города"),
+    (
+        "Enter a city name, such as Rome or Tokyo",
+        "Введите название города, например Москва или Рим",
+    ),
+    ("Provider", "Поставщик"),
+    ("No weather provider running", "Служба погоды не запущена"),
+    ("Waiting for data", "Ожидание данных"),
 ];
 
 #[cfg(test)]
