@@ -221,8 +221,34 @@ pub mod motion {
 /// How many of the screen's logical pixels one of an app's own is: Denial's
 /// apps are laid out a tenth smaller than the screen's scale, and the App
 /// size setting multiplies that again. They still draw at the screen's full
-/// resolution. `denial_look_gpui::zoom_app` applies it.
+/// resolution. Never applied alone: [`app_zoom`] gives the whole zoom, and
+/// `denial_look_gpui::zoom_app` sets it.
 pub const APP_ZOOM: f32 = 0.9;
+
+/// What an app's windows are to Denial, which decides who applies the apps
+/// scale (Settings' App size).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    /// An ordinary window. Denial draws it at the apps scale itself.
+    Window,
+    /// A layer-shell surface, such as a phone's system dialog. Denial keeps
+    /// it at the shell's scale, so the app applies the apps scale itself.
+    Layer,
+}
+
+/// The zoom an app's windows take, so every app comes out the same size
+/// at any App size: [`APP_ZOOM`], times the apps scale where Denial does
+/// not apply it. `denial_look_gpui::zoom_app` sets it.
+pub fn app_zoom(surface: Surface) -> f32 {
+    zoom_for(surface, apps_scale())
+}
+
+fn zoom_for(surface: Surface, apps_scale: f32) -> f32 {
+    match surface {
+        Surface::Window => APP_ZOOM,
+        Surface::Layer => APP_ZOOM * apps_scale,
+    }
+}
 
 /// Layout of a phone screen, in the app's own units ([`APP_ZOOM`]). What
 /// the shell draws over the window keeps the shell's size on the screen.
@@ -406,6 +432,16 @@ fn settings() -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// Denial's apps scale (`apps.scale`, 1 to 3): how much larger than the
+/// shell apps are drawn. Read only through [`app_zoom`].
+fn apps_scale() -> f32 {
+    settings()["apps"]["scale"]
+        .as_f64()
+        .map(|scale| scale as f32)
+        .filter(|scale| (1.0..=3.0).contains(scale))
+        .unwrap_or(1.0)
+}
+
 /// Where Denial keeps the accent it took from the wallpaper:
 /// `$XDG_STATE_HOME/denial/accent-color-v1`, else under `~/.local/state`.
 fn wallpaper_accent_path() -> Option<PathBuf> {
@@ -469,7 +505,8 @@ impl Look {
         let glass_number =
             |key: &str, default: f32| number(&glass[key], number(&glass["opacity"], default));
         let (window_alpha, panel_alpha) = match appearance["transparencyMode"].as_str() {
-            Some("glass") => (
+            // Match ShellAppearanceSettings, which defaults to glass when omitted.
+            Some("glass") | None => (
                 glass_number("windowOpacity", GLASS_OPACITY),
                 glass_number("appPanelOpacity", GLASS_OPACITY),
             ),
@@ -751,6 +788,18 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    /// A layer surface comes out as large as a window of the same app at
+    /// any App size: Denial scales the window, the app scales the layer.
+    #[test]
+    fn a_layer_surface_matches_a_window() {
+        for scale in [1.0, 1.5, 2.25, 3.0] {
+            let window = zoom_for(Surface::Window, scale) * scale;
+            let layer = zoom_for(Surface::Layer, scale);
+            assert!((window - layer).abs() < 1e-6, "apps scale {scale}");
+            assert_eq!(zoom_for(Surface::Window, scale), APP_ZOOM);
+        }
+    }
+
     /// `fill` at `alpha` over `under`.
     fn over(fill: u32, alpha: f32, under: u32) -> u32 {
         lerp_rgb(under, fill, alpha)
@@ -821,6 +870,19 @@ mod tests {
         let own = look(serde_json::json!({ "opacity": 0.19, "windowOpacity": 0.6 }));
         assert_eq!(own.backing(), (palette::DARK.glass, 0.6));
         assert_eq!(look(serde_json::json!({})).backing().1, GLASS_OPACITY);
+
+        // Omitting transparencyMode defaults to glass, matching the shell.
+        let omitted = Look::from_settings(&serde_json::json!({
+            "appearance": { "glass": { "windowOpacity": 0.5, "appPanelOpacity": 0.4 } }
+        }));
+        assert_eq!(omitted.backing(), (palette::DARK.glass, 0.5));
+        assert_eq!(omitted.panel_alpha, 0.4);
+
+        let off = Look::from_settings(&serde_json::json!({
+            "appearance": { "transparencyMode": "off", "glass": { "windowOpacity": 0.5 } }
+        }));
+        assert_eq!(off.backing().1, 1.0);
+        assert_eq!(off.panel_alpha, 1.0);
     }
 
     #[test]

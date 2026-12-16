@@ -44,6 +44,8 @@ pub enum Content {
     Lights,
     /// The display, through deniald.
     Display,
+    /// The desktop's color grade, and where each display does it.
+    Color,
     OutputConfiguration,
     Input,
     Permissions,
@@ -346,6 +348,13 @@ pub static GROUPS: &[Group] = &[
                 content: Content::OutputConfiguration,
             },
             Page {
+                id: "color",
+                title: "Colour",
+                icon: Icon::Palette,
+                summary: "White balance, saturation, contrast, looks",
+                content: Content::Color,
+            },
+            Page {
                 id: "shortcuts",
                 title: "Shortcuts",
                 icon: Icon::Keyboard,
@@ -541,8 +550,27 @@ pub static GROUPS: &[Group] = &[
                         "Feedback",
                         &[
                             item("sound.touch", "Touch sounds", Kind::Toggle(false)).fixed(),
+                            item("sound.vibration", "Vibration", Kind::Toggle(true))
+                                .detail("Taps, keys, long presses and a rejected fingerprint")
+                                .icon(Icon::Vibrate)
+                                .denial("sound.vibration"),
+                            measured(
+                                "sound.vibrationStrength",
+                                "Vibration strength",
+                                "sound.vibrationStrength",
+                                1.0,
+                                0.25,
+                                2.0,
+                                SliderUnit::Percent,
+                            )
+                            .only("sound.vibration", &[1]),
                             item("sound.keys", "Keyboard vibration", Kind::Toggle(true))
-                                .denial("sound.keyboardVibration"),
+                                .denial("sound.keyboardVibration")
+                                .only("sound.vibration", &[1]),
+                            item("sound.swipe", "Swipe typing vibration", Kind::Toggle(false))
+                                .detail("A faint pulse at each key a swipe crosses")
+                                .denial("sound.swipeVibration")
+                                .only("sound.vibration", &[1]),
                         ],
                     ),
                 ]),
@@ -1118,6 +1146,9 @@ pub static GROUPS: &[Group] = &[
                         item("apps.phone", "Phone", Kind::Choice(&["Calls"], 0))
                             .icon(Icon::Phone)
                             .fixed(),
+                        item("apps.clearDefaults", "Clear default apps", Kind::Action(""))
+                            .detail("Ask again which app opens links and files")
+                            .from(Source::Own),
                     ],
                 )]),
             },
@@ -1164,6 +1195,13 @@ pub static GROUPS: &[Group] = &[
                                 Kind::Toggle(true),
                             )
                             .denial("osk.keyPopup"),
+                            item(
+                                "language.resize",
+                                "Resize apps above the keyboard",
+                                Kind::Toggle(false),
+                            )
+                            .detail("On a phone, the app fits above the keyboard instead of under it")
+                            .denial("osk.resizeApps"),
                             item("language.height", "Keyboard height", Kind::Slider(0.5)).fixed(),
                         ],
                     ),
@@ -1435,6 +1473,14 @@ pub static DISPLAY_SETTINGS: &[Section] = &[
         ],
     ),
     section(
+        "Gestures",
+        &[
+            item("display.hidePills", "Hide gesture pills", Kind::Toggle(false))
+                .detail("The swipes still work where the pills were")
+                .denial("appearance.hideGesturePills"),
+        ],
+    ),
+    section(
         "Always-on display",
         &[
             item("display.aod", "Show the clock while locked", Kind::Toggle(true))
@@ -1475,6 +1521,7 @@ pub fn items() -> impl Iterator<Item = (&'static Page, &'static Section, &'stati
             | Content::Bluetooth
             | Content::Battery
             | Content::Lights
+            | Content::Color
             | Content::Input
             | Content::Permissions
             | Content::Profile
