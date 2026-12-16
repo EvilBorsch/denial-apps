@@ -115,7 +115,7 @@ fn choice_for(
         "power.suspendMode" => Some(("power.suspendMode", "deep", MODES)),
         "power.idleSleep" => Some(("power.idleSleep", "suspend", SLEEPS)),
         "power.press" => Some(("power.powerButtonAction", "dpms", PRESS)),
-        "power.hold" => Some(("power.powerButtonLongPressAction", "nothing", HOLD)),
+        "power.hold" => Some(("power.powerButtonLongPressAction", "powerMenu", HOLD)),
         _ => None,
     }
 }
@@ -358,7 +358,7 @@ impl Settings {
                 }
                 for (path, default) in [
                     ("power.powerButtonAction", "dpms"),
-                    ("power.powerButtonLongPressAction", "nothing"),
+                    ("power.powerButtonLongPressAction", "powerMenu"),
                     ("power.suspendMode", "deep"),
                     ("power.idleSleep", "suspend"),
                 ] {

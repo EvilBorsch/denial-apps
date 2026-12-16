@@ -8,12 +8,14 @@
 mod android;
 mod bound;
 mod cellular;
+mod color;
 mod call_volume;
 mod developer;
 mod devices;
 mod display_controls;
 mod dialogs;
 mod cursor;
+mod default_apps;
 mod fingers;
 mod environment;
 mod home;
@@ -741,6 +743,7 @@ pub struct Settings {
     denial: Denial,
     display_controls: display_controls::DisplayControls,
     output_modes: output_modes::OutputModes,
+    color: color::ColorPage,
     lock: Lock,
     fingers: Fingers,
     about: About,
@@ -1041,6 +1044,7 @@ impl Settings {
             },
             display_controls: display_controls::DisplayControls::default(),
             output_modes: output_modes::OutputModes::default(),
+            color: color::ColorPage::default(),
             lock: Lock::default(),
             fingers: Fingers::default(),
             // The home screen names the model under About.
@@ -1301,6 +1305,7 @@ impl Settings {
         self.follow_panel(cx);
         self.follow_display_controls(cx);
         self.follow_output_modes(cx);
+        self.follow_color(cx);
         self.follow_permissions(cx);
         self.follow_locating(cx);
         self.follow_plugins(cx);
@@ -1676,6 +1681,7 @@ impl Settings {
                 Content::Bluetooth => self.bluetooth_page(layer, cx),
                 Content::Battery => self.battery_page(layer, cx),
                 Content::Lights => self.lights_page(layer, cx),
+                Content::Color => self.color_page(layer, cx),
                 Content::Display => self.display_page(layer, cx),
                 Content::OutputConfiguration => {
                     let mut parts = self.output_modes_page(width, layer, cx);

@@ -60,6 +60,7 @@ impl Settings {
                         | Content::Apps(_)
                         | Content::AboutDenial
                         | Content::Lights
+                        | Content::Color
                         | Content::Display
                         | Content::OutputConfiguration
                         | Content::Input

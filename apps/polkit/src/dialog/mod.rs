@@ -1,7 +1,9 @@
-//! The two dialogs, drawn with GPUI: the authentication prompt (`prompt`)
-//! and denial-portal's Access request (`access`).
+//! The dialogs, drawn with GPUI: the authentication prompt (`prompt`),
+//! denial-portal's Access request (`access`) and its app chooser
+//! (`chooser`).
 //!
-//! Each is named `dev.denial.Polkit` or `dev.denial.Access` and takes the
+//! Each is named `dev.denial.Polkit`, `dev.denial.Access` or
+//! `dev.denial.AppChooser` and takes the
 //! keyboard only when clicked or tapped: typing meant for another window
 //! never lands in it. Its window opens once the other end's first message
 //! is in, so it never shows empty, and takes the card's height.
@@ -11,10 +13,13 @@
 //! and without the keyboard (its `own_dialogs`). On a phone
 //! (`DENIAL_SHELL_PROFILE=mobile`) it is a layer-shell overlay across the
 //! screen: the shell centers it above the keyboard, dims the rest and draws
-//! the phone's window glass under all of it. There the card is an island of
-//! the mobile materials, as Settings' dialogs are.
+//! the phone's window glass under all of it. Denial leaves a layer surface
+//! at the shell's scale, so there the dialog takes the apps scale itself.
+//! There the card is an island of the mobile materials, as Settings'
+//! dialogs are.
 
 mod access;
+mod chooser;
 mod link;
 mod prompt;
 
@@ -35,8 +40,8 @@ actions!(polkit_dialog, [Cancel, Confirm]);
 
 /// The desktop window's width, and its height until the card is laid out.
 const DESKTOP_SIZE: (f32, f32) = (520.0, 320.0);
-/// The gap a phone leaves at each side of the card.
-const PHONE_MARGIN: f32 = 8.0;
+/// The gap a phone leaves at each side of the card, in the screen's units.
+const PHONE_MARGIN: f32 = 24.0;
 /// A window whose first message does not come within this long opens
 /// anyway.
 const REVEAL_DEADLINE: Duration = Duration::from_millis(900);
@@ -56,6 +61,8 @@ pub enum Kind {
     Prompt,
     /// An Access request; denial-portal started it.
     Access,
+    /// Which app opens a link or file; denial-portal started it.
+    AppChooser,
 }
 
 pub fn run(kind: Kind) {
@@ -72,6 +79,12 @@ pub fn run(kind: Kind) {
             "dev.denial.Access",
             "Permission",
         ),
+        Kind::AppChooser => (
+            "DENIAL_ACCESS_SOCKET",
+            "DENIAL_ACCESS_TOKEN",
+            "dev.denial.AppChooser",
+            "Open with",
+        ),
     };
     let (link, incoming) = match link::Link::connect(socket, token) {
         Ok(connected) => connected,
@@ -81,8 +94,14 @@ pub fn run(kind: Kind) {
         }
     };
     denial_look::words::register_chinese(crate::words::CHINESE);
+    denial_look::words::register_russian(crate::words::RUSSIAN);
     let look = Look::load();
     let phone = std::env::var("DENIAL_SHELL_PROFILE").is_ok_and(|profile| profile == "mobile");
+    // A phone's card is a layer surface, which Denial leaves at the shell's
+    // scale: it takes the apps scale itself, as large as an app's dialog.
+    if phone {
+        denial_look_gpui::zoom_app(denial_look::Surface::Layer);
+    }
     let material = Material::new(&look, phone);
     application()
         .with_assets(denial_look_gpui::Assets)
@@ -120,6 +139,12 @@ pub fn run(kind: Kind) {
                 Kind::Access => open(
                     options,
                     |window, cx| access::Access::new(frame, link, window, cx),
+                    incoming,
+                    cx,
+                ),
+                Kind::AppChooser => open(
+                    options,
+                    |window, cx| chooser::Chooser::new(frame, link, window, cx),
                     incoming,
                     cx,
                 ),

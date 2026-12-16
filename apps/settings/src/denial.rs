@@ -5,7 +5,7 @@
 //! request per connection; the document is followed by a subscription that
 //! streams it on every change.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use async_channel::Sender;
@@ -448,6 +448,65 @@ impl Link {
     /// state after it, or why Denial refused, in its words.
     pub async fn ui(&self, method: &str, params: Option<Value>) -> Result<Value, Refusal> {
         Ok(self.ask_with_error(method, params, true).await?.0)
+    }
+
+    /// The grade and base look of the desktop, or of the app `app_id`.
+    pub async fn color_target(
+        &self,
+        app_id: Option<&str>,
+    ) -> Result<crate::color::Target, Refusal> {
+        let params = match app_id {
+            Some(app_id) => json!({"app_id": app_id}),
+            None => json!({}),
+        };
+        Ok(serde_json::from_value(
+            self.call("color.grade.get", Some(params)).await?,
+        )?)
+    }
+
+    /// Shows `grade` on the desktop or the app `app_id`, saved when `save`.
+    pub async fn set_grade(
+        &self,
+        app_id: Option<&str>,
+        grade: &crate::color::Grade,
+        save: bool,
+    ) -> Result<(), Refusal> {
+        let mut params = json!({"grade": grade, "save": save});
+        if let Some(app_id) = app_id {
+            params["app_id"] = json!(app_id);
+        }
+        self.call("color.grade.set", Some(params)).await.map(drop)
+    }
+
+    /// Where each display does the grade's parts, and the grade shown now.
+    pub async fn color_outputs(&self) -> Result<Vec<crate::color::Output>, Refusal> {
+        let state: crate::color::Outputs =
+            serde_json::from_value(self.call("color.outputs.get", None).await?)?;
+        Ok(state.outputs)
+    }
+
+    /// Puts the `.cube` look at `path` under the grade of the desktop or the
+    /// app `app_id`, or none.
+    pub async fn set_base(&self, app_id: Option<&str>, path: Option<&Path>) -> Result<(), Refusal> {
+        match (app_id, path) {
+            (Some(app_id), Some(path)) => {
+                self.call(
+                    "color.app.lut.load",
+                    Some(json!({"app_id": app_id, "path": path})),
+                )
+                .await
+            }
+            (Some(app_id), None) => {
+                self.call("color.app.lut.clear", Some(json!({"app_id": app_id})))
+                    .await
+            }
+            (None, Some(path)) => {
+                self.call("color.lut.load", Some(json!({"path": path})))
+                    .await
+            }
+            (None, None) => self.call("color.lut.clear", None).await,
+        }
+        .map(drop)
     }
 
     /// Every display with its ICC profile.

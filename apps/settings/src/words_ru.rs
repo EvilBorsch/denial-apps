@@ -997,6 +997,153 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Provider", "Поставщик"),
     ("No weather provider running", "Служба погоды не запущена"),
     ("Waiting for data", "Ожидание данных"),
+    // Sound vibration (v0.7.3).
+    ("Vibration", "Вибрация"),
+    (
+        "Taps, keys, long presses and a rejected fingerprint",
+        "Касания, клавиши, долгие нажатия и отклонённый отпечаток",
+    ),
+    ("Vibration strength", "Сила вибрации"),
+    ("Swipe typing vibration", "Вибрация при вводе свайпом"),
+    (
+        "A faint pulse at each key a swipe crosses",
+        "Лёгкий отклик при прохождении свайпа по клавишам",
+    ),
+    // Keyboard resize & Display gestures (v0.7.3).
+    (
+        "Resize apps above the keyboard",
+        "Поднимать приложения над клавиатурой",
+    ),
+    (
+        "On a phone, the app fits above the keyboard instead of under it",
+        "На телефоне окно подстраивается над клавиатурой, а не уходит под неё",
+    ),
+    ("Gestures", "Жесты"),
+    ("Hide gesture pills", "Скрыть полосы жестов"),
+    (
+        "The swipes still work where the pills were",
+        "Свайпы продолжают работать там, где были полосы",
+    ),
+    // Android background usage & Clear default apps (v0.7.3).
+    ("Run in the background", "Работа в фоне"),
+    (
+        "It may work while it is not on screen",
+        "Может работать, когда не на экране",
+    ),
+    ("Only while it is on screen", "Только пока открыто на экране"),
+    ("Android keeps it running", "Android поддерживает его работу"),
+    ("Changing…", "Изменение…"),
+    ("Clear default apps", "Сбросить приложения по умолчанию"),
+    (
+        "Ask again which app opens links and files",
+        "Снова спрашивать, чем открывать ссылки и файлы",
+    ),
+    (
+        "No default apps to clear",
+        "Нет приложений по умолчанию для сброса",
+    ),
+    ("Default apps cleared", "Приложения по умолчанию сброшены"),
+    (
+        "Could not clear default apps",
+        "Не удалось сбросить приложения по умолчанию",
+    ),
+    // Colour page and presets (v0.7.3).
+    ("Colour", "Цвет"),
+    (
+        "White balance, saturation, contrast, looks",
+        "Баланс белого, насыщенность, контраст, стили",
+    ),
+    ("Colour is not available", "Настройка цвета недоступна"),
+    (
+        "Denial, which grades the screen, does not answer",
+        "Denial, отвечающий за цветокоррекцию экрана, не отвечает",
+    ),
+    ("Reading the grade…", "Чтение цветокоррекции…"),
+    ("White balance and light", "Баланс белого и свет"),
+    ("Tone", "Тон"),
+    ("Look table", "Таблица стилей (LUT)"),
+    ("Drawn by the GPU", "Обработка на GPU"),
+    ("In the display hardware", "Аппаратно на дисплее"),
+    ("Not shown", "Не применяется"),
+    ("No grade", "Без коррекции"),
+    ("Start from a look", "Выбрать стиль"),
+    ("Hold to compare", "Удерживайте для сравнения"),
+    ("Base look", "Базовый стиль"),
+    ("Exposure", "Экспозиция"),
+    ("Tint", "Оттенок"),
+    ("Saturation", "Насыщенность"),
+    ("Contrast", "Контраст"),
+    ("Vibrance", "Сочность"),
+    ("Shadows", "Тени"),
+    ("Midtones", "Средние тона"),
+    ("Highlights", "Света"),
+    (
+        "Runs in the display hardware, at no rendering cost.",
+        "Выполняется аппаратно на дисплее, без нагрузки на рендеринг.",
+    ),
+    (
+        "The GPU copies the whole screen through it on every frame.",
+        "GPU копирует весь экран через этот фильтр на каждом кадре.",
+    ),
+    (
+        "The display cannot show it.",
+        "Этот дисплей не поддерживает такую обработку.",
+    ),
+    (
+        "In the display hardware on {display}; the GPU copies the screen on {gpu}.",
+        "Аппаратно на {display}; через копирование GPU на {gpu}.",
+    ),
+    (
+        "The GPU copies the whole screen through this grade on every frame. It costs battery and can slow a lower-end device.",
+        "GPU копирует весь экран через эту цветокоррекцию на каждом кадре. Это расходует заряд и может замедлять слабые устройства.",
+    ),
+    ("On {outputs}.", "На {outputs}."),
+    (
+        "White balance, exposure and saturation on their own run in the display hardware here.",
+        "Баланс белого, экспозиция и насыщенность по отдельности здесь работают аппаратно на дисплее.",
+    ),
+    (
+        "The display grades the screen as it sends it, at no rendering cost.",
+        "Дисплей применяет цветокоррекцию при выводе, без нагрузки на рендеринг.",
+    ),
+    (
+        "The screen reaches this display through another GPU, which cannot grade it.",
+        "Изображение идёт на этот дисплей через другой GPU, который не может применять цветокоррекцию.",
+    ),
+    (
+        "Each section says where its controls run.",
+        "В каждом разделе указано, где выполняются его настройки.",
+    ),
+    (
+        "Put .cube files in ~/.local/share/denial/luts to pick one here.",
+        "Поместите файлы .cube в ~/.local/share/denial/luts, чтобы выбрать их здесь.",
+    ),
+    (
+        "Could not grade the screen: {why}",
+        "Не удалось применить цветокоррекцию: {why}",
+    ),
+    (
+        "Could not use the look: {why}",
+        "Не удалось применить стиль: {why}",
+    ),
+    ("Whole screen", "Весь экран"),
+    ("Applies to", "Применять к"),
+    ("Display hardware", "Аппаратно"),
+    ("GPU copy", "Копия GPU"),
+    ("Depends on the display", "Зависит от дисплея"),
+    ("In the app's own frames", "В кадрах приложения"),
+    (
+        "The GPU grades the app's frames as they arrive, once for each frame it draws. Screenshots show the grade.",
+        "GPU применяет цветокоррекцию к кадрам приложения по мере их отрисовки. На снимках экрана коррекция сохраняется.",
+    ),
+    ("Reset", "Сбросить"),
+    ("None", "Нет"),
+    ("Warm", "Тёплый"),
+    ("Cool", "Холодный"),
+    ("Matte", "Матовый"),
+    ("Film", "Плёнка"),
+    ("Night", "Ночь"),
+    ("Mono", "Ч/Б"),
     // T3 Code.
     ("T3 Code", "T3 Code"),
     (

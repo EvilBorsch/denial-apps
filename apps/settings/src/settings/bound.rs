@@ -154,7 +154,7 @@ impl Settings {
         if item.key == "display.autoBrightness" && !crate::light_sensor::present() {
             return false;
         }
-        if item.key == "display.homeLabels"
+        if matches!(item.key, "display.homeLabels" | "display.hidePills")
             && std::env::var("DENIAL_SHELL_PROFILE").as_deref() != Ok("mobile")
         {
             return false;
@@ -470,6 +470,7 @@ impl Settings {
             Kind::Action(_) if item.key == "power.reset" => {
                 self.reset_idle_power(cx);
             }
+            Kind::Action(_) if item.key == "apps.clearDefaults" => self.clear_default_apps(cx),
             Kind::Action(_) if item.key == "style.allowTransparency" => self.ask_transparent_windows(cx),
             Kind::Action(_) if item.key == "language.reset" => self.use_system_language(true, cx),
             Kind::Action(_) if item.key == "style.resetAccent" => self.change(item.title, |document| {
