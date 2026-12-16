@@ -1733,6 +1733,26 @@ pub static CHINESE: &[(&str, &str)] = &[
     ("Provider", "服务提供方"),
     ("No weather provider running", "未运行天气服务"),
     ("Waiting for data", "正在等待数据"),
+    // Sound vibration, keyboard resize, and Colour look presets (v0.7.3).
+    ("Vibration", "振动"),
+    (
+        "Taps, keys, long presses and a rejected fingerprint",
+        "点按、按键、长按和指纹验证失败",
+    ),
+    ("Vibration strength", "振动强度"),
+    ("Swipe typing vibration", "滑行输入振动"),
+    ("A faint pulse at each key a swipe crosses", "滑过每个按键时的轻微振动"),
+    ("Resize apps above the keyboard", "在键盘上方调整应用大小"),
+    (
+        "On a phone, the app fits above the keyboard instead of under it",
+        "在手机上，应用会适应键盘上方的空间，而不是被键盘遮挡",
+    ),
+    ("Warm", "暖色"),
+    ("Cool", "冷色"),
+    ("Matte", "哑光"),
+    ("Film", "胶片"),
+    ("Night", "夜间"),
+    ("Mono", "黑白"),
 ];
 
 #[cfg(test)]

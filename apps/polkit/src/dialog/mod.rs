@@ -94,6 +94,7 @@ pub fn run(kind: Kind) {
         }
     };
     denial_look::words::register_chinese(crate::words::CHINESE);
+    denial_look::words::register_russian(crate::words::RUSSIAN);
     let look = Look::load();
     let phone = std::env::var("DENIAL_SHELL_PROFILE").is_ok_and(|profile| profile == "mobile");
     // A phone's card is a layer surface, which Denial leaves at the shell's
