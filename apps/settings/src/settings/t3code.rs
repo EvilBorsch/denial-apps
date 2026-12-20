@@ -140,22 +140,52 @@ impl Settings {
             .child(action_row);
 
         if status.installed {
+            let open_title = if status.restart_needed {
+                "Перезапустить T3 Code"
+            } else {
+                "Открыть T3 Code"
+            };
+            let open_detail: SharedString = if status.restart_needed {
+                format!(
+                    "Сейчас запущена v{}, доступна установленная v{}",
+                    status.running_version.as_deref().unwrap_or("?"),
+                    status.active_version.as_deref().unwrap_or("?")
+                )
+                .into()
+            } else {
+                "Запустить приложение и сервер T3 Code".into()
+            };
             let open_row = self.row(
                 "t3code.launch",
-                Some(Icon::Apps),
-                "Открыть T3 Code",
-                Some("Запустить приложение и сервер T3 Code".into()),
+                Some(if status.restart_needed {
+                    Icon::Update
+                } else {
+                    Icon::Apps
+                }),
+                open_title,
+                Some(open_detail),
                 (false, true),
             );
-            let open_row = self.live(open_row, layer.live(), cx, |this, _, cx| {
+            let needs_restart = status.restart_needed;
+            let open_row = self.live(open_row, layer.live(), cx, move |this, _, cx| {
                 let dir = this
                     .kept("t3Code.installDir")
                     .and_then(Value::as_str)
                     .map(str::to_owned);
-                match t3code::launch(dir.as_deref()) {
+                let result = if needs_restart {
+                    t3code::restart(dir.as_deref())
+                } else {
+                    t3code::launch(dir.as_deref())
+                };
+                match result {
                     Ok(()) => {
-                        this.t3code.notice = Some("T3 Code запускается...".to_owned());
+                        this.t3code.notice = Some(if needs_restart {
+                            "T3 Code перезапускается с новым обновлением...".to_owned()
+                        } else {
+                            "T3 Code запускается...".to_owned()
+                        });
                         this.t3code.error = None;
+                        this.refresh_t3code(cx);
                     }
                     Err(e) => {
                         this.t3code.error = Some(e);

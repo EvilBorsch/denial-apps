@@ -68,6 +68,9 @@ pub struct Status {
     pub commit: Option<String>,
     pub branch: Option<String>,
     pub server_running: bool,
+    pub running_version: Option<String>,
+    pub active_version: Option<String>,
+    pub restart_needed: bool,
     pub gigaam_installed: bool,
     pub providers: Vec<ProviderInfo>,
 }
@@ -105,7 +108,7 @@ pub fn probe(override_dir: Option<&str>) -> Status {
         .then(|| read_asar_shell_info(Path::new(PACKAGED_APP_ASAR)))
         .flatten();
 
-    let (installed, commit, branch) = if let Some(shell) = packaged {
+    let (installed, commit, branch, active_version) = if let Some(shell) = packaged {
         let active_hot = read_active_hot_bundle(&state_dir).filter(|hot| {
             hot.shell_abi_hash == shell.shell_abi_hash
                 && compare_semver(&hot.version, &shell.version) == Ordering::Greater
@@ -115,14 +118,17 @@ pub fn probe(override_dir: Option<&str>) -> Status {
                     .join("apps/desktop/dist-electron/main.cjs")
                     .is_file()
         });
-        let label = match active_hot {
-            Some(hot) => format!("v{} (OTA)", hot.version),
-            None => match shell.commit.as_deref() {
-                Some(c) => format!("v{} · {}", shell.version, &c[..c.len().min(7)]),
-                None => format!("v{}", shell.version),
-            },
+        let (label, active_ver) = match active_hot {
+            Some(hot) => (format!("v{} (OTA)", hot.version), Some(hot.version)),
+            None => (
+                match shell.commit.as_deref() {
+                    Some(c) => format!("v{} · {}", shell.version, &c[..c.len().min(7)]),
+                    None => format!("v{}", shell.version),
+                },
+                Some(shell.version),
+            ),
         };
-        (true, Some(label), Some(DEFAULT_BRANCH.to_owned()))
+        (true, Some(label), Some(DEFAULT_BRANCH.to_owned()), active_ver)
     } else {
         let server_bin = install_dir.join("app/apps/server/dist/bin.mjs");
         let app_dir = install_dir.join("app");
@@ -131,13 +137,19 @@ pub fn probe(override_dir: Option<&str>) -> Status {
         } else {
             (None, None)
         };
-        (server_bin.is_file(), commit, branch)
+        (server_bin.is_file(), commit, branch, None)
     };
 
-    let server_running = tcp_open(DEFAULT_PORT);
-    let gigaam_installed = state_dir
-        .join("userdata/speech/models/gigaam-v3-e2e-rnnt-Q8_0.gguf")
-        .is_file();
+    let (port, running_version) = read_server_runtime(&state_dir);
+    let server_running = tcp_open(port.unwrap_or(DEFAULT_PORT));
+    let restart_needed = server_running
+        && match (active_version.as_deref(), running_version.as_deref()) {
+            (Some(active), Some(running)) => {
+                compare_semver(active, running) == Ordering::Greater
+            }
+            _ => false,
+        };
+    let gigaam_installed = has_gigaam_model(&state_dir);
     let providers = read_providers(&state_dir);
 
     Status {
@@ -146,9 +158,49 @@ pub fn probe(override_dir: Option<&str>) -> Status {
         commit,
         branch,
         server_running,
+        running_version: server_running.then_some(running_version).flatten(),
+        active_version,
+        restart_needed,
         gigaam_installed,
         providers,
     }
+}
+
+fn read_server_runtime(state_dir: &Path) -> (Option<u16>, Option<String>) {
+    let candidates = [
+        state_dir.join("userdata/server-runtime.json"),
+        state_dir.join("server-runtime.json"),
+    ];
+    for path in candidates {
+        if let Ok(text) = fs::read_to_string(&path)
+            && let Ok(val) = serde_json::from_str::<Value>(&text)
+        {
+            let port = val
+                .get("port")
+                .and_then(Value::as_u64)
+                .and_then(|p| u16::try_from(p).ok());
+            let version = val
+                .get("serverVersion")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+            return (port, version);
+        }
+    }
+    (None, None)
+}
+
+fn has_gigaam_model(state_dir: &Path) -> bool {
+    let models_dir = state_dir.join("userdata/speech/models");
+    let Ok(entries) = fs::read_dir(&models_dir) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        let lower = name.to_string_lossy().to_lowercase();
+        lower.contains("gigaam") && lower.ends_with(".gguf") && entry.path().is_file()
+    })
 }
 
 /// Читает версию, коммит и `shellAbiHash` из заголовка Electron `app.asar`.
@@ -613,6 +665,7 @@ pub fn install_or_update(
         fs::rename(&active_tmp, &active_path)
             .map_err(|e| format!("Could not activate hot-bundle: {e}"))?;
         let _ = fs::remove_file(hot_root.join("boot-attempt.json"));
+        let _ = provision_hot_bundle_speech_modules(&hot_root);
 
         if let Ok(entries) = fs::read_dir(&versions_dir) {
             for entry in entries.flatten() {
@@ -623,26 +676,32 @@ pub fn install_or_update(
                 }
             }
         }
+        let running_ver = read_server_runtime(&state_dir).1;
+        if let Some(ref rv) = running_ver
+            && tcp_open(read_server_runtime(&state_dir).0.unwrap_or(DEFAULT_PORT))
+            && compare_semver(&manifest.version, rv) == Ordering::Greater
+        {
+            return Ok(format!(
+                "v{} (OTA) — перезапустите T3 Code для применения",
+                manifest.version
+            ));
+        }
         return Ok(format!("v{} (OTA)", manifest.version));
     }
 
     // Первая установка либо обновление нативной оболочки (.deb arm64).
-    let deb_name = format!("T3-Code-{}-arm64.deb", manifest.version);
-    let deb_url = format!(
-        "https://github.com/{owner}/{repo}/releases/download/v{}/{deb_name}",
-        manifest.version
-    );
-    let sums_url = format!(
-        "https://github.com/{owner}/{repo}/releases/download/v{}/SHA256SUMS",
-        manifest.version
-    );
+    // Hot-bundle-релизы (например v0.1.10018) часто не содержат .deb: ищем
+    // самый свежий релиз с T3-Code-*-arm64.deb через GitHub Releases API.
+    let (deb_version, deb_name, deb_url, sums_url) =
+        resolve_latest_arm64_deb(&owner, &repo, &manifest.version)?;
     let tmp_deb = std::env::temp_dir().join(format!(
         "t3code-{}-{}.deb",
-        manifest.version,
+        deb_version,
         std::process::id()
     ));
     curl_download(&deb_url, &tmp_deb)?;
-    if let Ok(sums_text) = curl_text(&sums_url)
+    if let Some(sums_url) = sums_url
+        && let Ok(sums_text) = curl_text(&sums_url)
         && let Some(expected) = find_sha256_in_sums(&sums_text, &deb_name)
     {
         let actual = sha256_file(&tmp_deb)?;
@@ -682,12 +741,145 @@ pub fn install_or_update(
     let _ = fs::remove_file(hot_root.join("active.json"));
     let _ = fs::remove_file(hot_root.join("boot-attempt.json"));
     write_packaged_launcher(&install_dir)?;
-    Ok(format!("v{} (.deb)", manifest.version))
+
+    // Если поверх свежеустановленного .deb есть более новый hot-bundle с тем
+    // же shellAbiHash — сразу накатываем и его.
+    if compare_semver(&manifest.version, &deb_version) == Ordering::Greater
+        && let Some(new_shell) = read_asar_shell_info(Path::new(PACKAGED_APP_ASAR))
+        && new_shell.shell_abi_hash == manifest.shell_abi_hash
+    {
+        return install_or_update(override_dir, repo_url, _branch);
+    }
+
+    Ok(format!("v{} (.deb)", deb_version))
+}
+
+/// Находит новейший релиз `owner/repo`, содержащий `T3-Code-*-arm64.deb`.
+fn resolve_latest_arm64_deb(
+    owner: &str,
+    repo: &str,
+    fallback_version: &str,
+) -> Result<(String, String, String, Option<String>), String> {
+    let api_url = format!("https://api.github.com/repos/{owner}/{repo}/releases?per_page=15");
+    if let Ok(body) = curl_text(&api_url)
+        && let Ok(Value::Array(releases)) = serde_json::from_str::<Value>(&body)
+    {
+        for rel in releases {
+            if rel.get("draft").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            let Some(assets) = rel.get("assets").and_then(Value::as_array) else {
+                continue;
+            };
+            let deb_asset = assets.iter().find(|a| {
+                a.get("name")
+                    .and_then(Value::as_str)
+                    .is_some_and(|n| n.starts_with("T3-Code-") && n.ends_with("-arm64.deb"))
+            });
+            if let Some(asset) = deb_asset
+                && let (Some(name), Some(url)) = (
+                    asset.get("name").and_then(Value::as_str),
+                    asset.get("browser_download_url").and_then(Value::as_str),
+                )
+            {
+                let tag = rel
+                    .get("tag_name")
+                    .and_then(Value::as_str)
+                    .unwrap_or(fallback_version)
+                    .trim_start_matches('v')
+                    .to_owned();
+                let sums = assets.iter().find_map(|a| {
+                    (a.get("name").and_then(Value::as_str) == Some("SHA256SUMS"))
+                        .then(|| a.get("browser_download_url").and_then(Value::as_str))
+                        .flatten()
+                        .map(str::to_owned)
+                });
+                return Ok((tag, name.to_owned(), url.to_owned(), sums));
+            }
+        }
+    }
+    let deb_name = format!("T3-Code-{fallback_version}-arm64.deb");
+    let deb_url = format!(
+        "https://github.com/{owner}/{repo}/releases/download/v{fallback_version}/{deb_name}"
+    );
+    let sums_url = format!(
+        "https://github.com/{owner}/{repo}/releases/download/v{fallback_version}/SHA256SUMS"
+    );
+    Ok((
+        fallback_version.to_owned(),
+        deb_name,
+        deb_url,
+        Some(sums_url),
+    ))
+}
+
+/// Прокидывает `transcribe-cpp`, `koffi` и `@transcribe-cpp` из `app.asar` в
+/// `hot-bundles/node_modules`, чтобы воркер GigaAM не падал с ERR_MODULE_NOT_FOUND.
+fn provision_hot_bundle_speech_modules(hot_root: &Path) -> Result<(), String> {
+    let dest_nm = hot_root.join("node_modules");
+    if !Path::new(PACKAGED_APP_ASAR).is_file() {
+        return Ok(());
+    }
+    let unpacked_nm = format!("{PACKAGED_SHELL_DIR}/resources/app.asar.unpacked/node_modules");
+    let script = r#"
+import json, os, sys
+asar_path, unpacked_nm, dest_nm = sys.argv[1], sys.argv[2], sys.argv[3]
+os.makedirs(dest_nm, exist_ok=True)
+with open(asar_path, 'rb') as f:
+    prefix = f.read(16)
+    json_size = int.from_bytes(prefix[12:16], 'little')
+    header = json.loads(f.read(json_size))
+    data_offset = 16 + ((json_size + 3) & ~3)
+    def extract(node, rel, out_path):
+        if 'files' in node:
+            os.makedirs(out_path, exist_ok=True)
+            for k, v in node['files'].items():
+                extract(v, rel + [k], os.path.join(out_path, k))
+        elif node.get('unpacked'):
+            src = os.path.join(unpacked_nm, *rel)
+            if os.path.exists(src):
+                if os.path.lexists(out_path): os.unlink(out_path)
+                os.symlink(src, out_path)
+        elif 'offset' in node and 'size' in node:
+            f.seek(data_offset + int(node['offset']))
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            with open(out_path, 'wb') as wf:
+                wf.write(f.read(int(node['size'])))
+    nm = header.get('files', {}).get('node_modules', {}).get('files', {})
+    for pkg in ('transcribe-cpp', 'koffi', '@transcribe-cpp'):
+        if pkg in nm:
+            extract(nm[pkg], [pkg], os.path.join(dest_nm, pkg))
+"#;
+    let out = Command::new("python3")
+        .args(["-I", "-c", script, PACKAGED_APP_ASAR, &unpacked_nm])
+        .arg(&dest_nm)
+        .output()
+        .map_err(|e| format!("Could not run python3 for speech modules: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
+    }
+    Ok(())
+}
+
+/// Мягко перезапускает T3 Code, чтобы активировать установленный OTA hot-bundle.
+pub fn restart(override_dir: Option<&str>) -> Result<(), String> {
+    let _ = Command::new("pkill")
+        .args(["-TERM", "-f", PACKAGED_SHELL_BIN])
+        .status();
+    std::thread::sleep(Duration::from_millis(900));
+    launch(override_dir)
 }
 
 fn curl_text(url: &str) -> Result<String, String> {
     let out = Command::new("curl")
-        .args(["-fsSL", "--max-time", "20", url])
+        .args([
+            "-fsSL",
+            "-H",
+            "User-Agent: Denial-Settings/1.0",
+            "--max-time",
+            "20",
+            url,
+        ])
         .output()
         .map_err(|e| format!("Could not run curl: {e}"))?;
     if !out.status.success() {
