@@ -82,6 +82,8 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Аутентификация недоступна.",
     ),
     ("Authentication failed.", "Ошибка аутентификации."),
+    ("Authentication failed. Please try again.", "Ошибка аутентификации. Попробуйте ещё раз."),
+    ("Too many failed attempts.", "Слишком много неудачных попыток."),
     (
         "No account can authorize this action.",
         "Нет учётной записи, которая может разрешить это действие.",
