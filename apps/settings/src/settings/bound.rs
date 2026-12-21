@@ -3,12 +3,12 @@
 //! media volume, and the settings Settings works out itself: the screen
 //! lock, the lock's delay and the accent.
 
-use denial_look::words::fill;
-use denial_look_gpui::say;
+use denial_look::words::{Language, fill, language};
+use denial_look_gpui::{Icon, color as tint, icon, island, say, solid};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AppContext, Context, Div, Focusable, SharedString, Window, prelude::*};
+use gpui::{AppContext, Context, Div, Focusable, SharedString, Window, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::{Dialog, Layer, Screen, Settings};
@@ -18,6 +18,12 @@ use crate::denial::{self, Refusal};
 use crate::fingerprint::{self, Opened};
 use crate::lock::{self, Outcome};
 use crate::wallpaper;
+
+/// The manual's steps to encrypt a phone's data, in each language it has.
+const ENCRYPT_MANUAL: &str =
+    "https://manual.denialwm.org/docs/install-on-a-phone/#encrypt-an-existing-install";
+const ENCRYPT_MANUAL_CHINESE: &str =
+    "https://manual.denialwm.org/zh-cn/docs/install-on-a-phone/#encrypt-an-existing-install";
 
 /// The media slider's key while the finger holds it.
 const MEDIA: &str = "sound.media";
@@ -90,6 +96,11 @@ impl Settings {
                 .map_or(start, |value| {
                     ((value as f32 - low) / (high - low)).clamp(0.0, 1.0)
                 }),
+            Source::Speed(path, fastest, slowest) => self
+                .kept(path)
+                .and_then(Value::as_f64)
+                .and_then(|scale| speed_level(scale as f32, fastest, slowest))
+                .unwrap_or(start),
             Source::Volume => self.denial.volume.unwrap_or(0.0),
             Source::CallVolume => self.call_volume.level().unwrap_or(0.0),
             Source::Made => self.values.level(item),
@@ -98,6 +109,9 @@ impl Settings {
     }
 
     pub(super) fn level_label(&self, item: &Item, level: f32) -> SharedString {
+        if let Source::Speed(_, fastest, slowest) = item.source {
+            return format!("{:.0}%", 100.0 / speed_scale(level, fastest, slowest)).into();
+        }
         let (Some(unit), Source::Range(_, min, max)) = (item.slider_unit, item.source) else {
             return format!("{:.0}%", level * 100.0).into();
         };
@@ -105,11 +119,13 @@ impl Settings {
         match unit {
             SliderUnit::Percent => format!("{:.0}%", value * 100.0),
             SliderUnit::Pixels => format!("{value:.1} px"),
+            SliderUnit::WholePixels => format!("{value:.0} px"),
             SliderUnit::Degrees => format!("{value:.0}°"),
             SliderUnit::Decimal => format!("{value:.2}"),
             SliderUnit::Multiplier => format!("{value:.2}×"),
             SliderUnit::Count => format!("{value:.0}"),
-        }.into()
+        }
+        .into()
     }
 
     /// The option a choice or segmented setting is on; None when its value
@@ -199,6 +215,7 @@ impl Settings {
                     .position(|&(_, delay)| u64::from(delay) == seconds)
             }
             "language.system" => Some(self.language_picked()),
+            "notifications.pushBackend" => Some(crate::push::backend_index(self.push.as_ref())),
             "style.accent" => {
                 if self.kept("appearance.accentSource") != Some(&json!("custom")) {
                     return Some(0);
@@ -216,7 +233,10 @@ impl Settings {
     /// What a choice, or a row that opens a screen, shows under its title.
     pub(super) fn shown(&self, item: &Item) -> SharedString {
         if item.key == "style.customAccent" {
-            let argb = self.kept("appearance.customAccentColor").and_then(Value::as_u64).unwrap_or(0xFF6B3F73);
+            let argb = self
+                .kept("appearance.customAccentColor")
+                .and_then(Value::as_u64)
+                .unwrap_or(0xFF6B3F73);
             return format!("#{:06X}", argb & 0xFFFFFF).into();
         }
         if let Some(value) = self.idle_power_value(item.key) {
@@ -233,7 +253,8 @@ impl Settings {
             };
         }
         if item.key == "style.font" {
-            return self.kept("appearance.fontFamily")
+            return self
+                .kept("appearance.fontFamily")
                 .and_then(Value::as_str)
                 .filter(|family| !family.is_empty())
                 .unwrap_or("System default")
@@ -315,22 +336,32 @@ impl Settings {
     ) {
         let fraction = level.clamp(0.0, 1.0);
         let level = (fraction * 100.0).round() / 100.0;
-        match item.source {
-            Source::Range(path, low, high) => {
-                let value = low + level * (high - low);
-                let value = if matches!(item.slider_unit, Some(SliderUnit::Count)) {
-                    json!(value.round() as u32)
-                } else {
-                    json!((value * 1000.0).round() / 1000.0)
-                };
-                let edit = move |document: &mut Value| denial::put(document, path, value.clone());
-                if done {
-                    self.change(item.title, edit, cx);
-                } else if let Some(document) = self.denial.document.as_mut() {
-                    edit(document);
-                    cx.notify();
-                }
+        let number = match item.source {
+            Source::Range(path, low, high) => Some((path, low + level * (high - low))),
+            Source::Speed(path, fastest, slowest) => {
+                Some((path, speed_scale(level, fastest, slowest)))
             }
+            _ => None,
+        };
+        if let Some((path, value)) = number {
+            let value = if matches!(
+                item.slider_unit,
+                Some(SliderUnit::Count | SliderUnit::WholePixels)
+            ) {
+                json!(value.round() as u32)
+            } else {
+                json!((value * 1000.0).round() / 1000.0)
+            };
+            let edit = move |document: &mut Value| denial::put(document, path, value.clone());
+            if done {
+                self.change(item.title, edit, cx);
+            } else if let Some(document) = self.denial.document.as_mut() {
+                edit(document);
+                cx.notify();
+            }
+            return;
+        }
+        match item.source {
             Source::Volume => self.set_volume(level, cx),
             Source::CallVolume => self.set_call_volume(fraction, cx),
             Source::Made => {
@@ -394,6 +425,7 @@ impl Settings {
                     );
                 }
                 "language.system" => self.set_language(option, cx),
+                "notifications.pushBackend" => self.set_push_backend(option, cx),
                 "style.accent" => {
                     let accent = option.checked_sub(1).map(|ix| ACCENTS[ix].1);
                     self.change(
@@ -487,7 +519,7 @@ impl Settings {
                     "transparencyMode": "glass", "backdropBlurLevel": "good",
                     "backdropBlurOpacityThreshold": 0.19, "glass": {},
                     "applicationThemingEnabled": true, "liquidAnimations": true,
-                    "focusedWindowBorderEnabled": true, "roundedWindowFrame": false,
+                    "focusedWindowBorderEnabled": true, "focusedWindowBorderWidth": 1, "roundedWindowFrame": false,
                     "focusedWindowOpacity": 1, "unfocusedWindowOpacity": 1,
                     "cursorThemeId": crate::cursor_theme::DEFAULT, "allowClientCursorSurfaces": true,
                 }));
@@ -546,31 +578,43 @@ impl Settings {
         });
         fonts.sort_unstable();
         fonts.dedup();
-        let current = self.kept("appearance.fontFamily")
+        let current = self
+            .kept("appearance.fontFamily")
             .and_then(Value::as_str)
             .unwrap_or("");
         let picked = if current.is_empty() {
             0
         } else {
-            fonts.iter().position(|family| family == current).map_or(fonts.len() + 1, |index| index + 1)
+            fonts
+                .iter()
+                .position(|family| family == current)
+                .map_or(fonts.len() + 1, |index| index + 1)
         };
         let options = std::iter::once("System default".into())
             .chain(fonts.iter().map(|value| SharedString::from(value.clone())))
             .collect();
-        self.show(Dialog::Pick {
-            title: "Font family".into(),
-            options,
-            picked,
-            pick: Rc::new(move |this, index, _, cx| {
-                let font = index.checked_sub(1)
-                    .and_then(|index| fonts.get(index))
-                    .cloned()
-                    .unwrap_or_default();
-                this.change("Font family", move |document| {
-                    denial::put(document, "appearance.fontFamily", json!(font));
-                }, cx);
-            }),
-        }, cx);
+        self.show(
+            Dialog::Pick {
+                title: "Font family".into(),
+                options,
+                picked,
+                pick: Rc::new(move |this, index, _, cx| {
+                    let font = index
+                        .checked_sub(1)
+                        .and_then(|index| fonts.get(index))
+                        .cloned()
+                        .unwrap_or_default();
+                    this.change(
+                        "Font family",
+                        move |document| {
+                            denial::put(document, "appearance.fontFamily", json!(font));
+                        },
+                        cx,
+                    );
+                }),
+            },
+            cx,
+        );
     }
 
     /// Changes Denial's settings document with `edit`: here at once, then in
@@ -679,7 +723,11 @@ impl Settings {
     }
 
     /// Reads the apps' volumes again, from the heading over them.
-    pub(super) fn audio_actions(&self, layer: Layer, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+    pub(super) fn audio_actions(
+        &self,
+        layer: Layer,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
         vec![self.action(
             "refresh-audio",
             denial_look_gpui::Icon::Flip,
@@ -696,7 +744,10 @@ impl Settings {
 
     fn adjust_audio_stream(&mut self, id: u32, level: f32, done: bool, cx: &mut Context<Self>) {
         let level = level.clamp(0.0, 1.0);
-        let Some(stream) = self.denial.audio_streams.as_mut()
+        let Some(stream) = self
+            .denial
+            .audio_streams
+            .as_mut()
             .and_then(|streams| streams.iter_mut().find(|stream| stream.id == id))
         else {
             return;
@@ -710,18 +761,27 @@ impl Settings {
         self.denial.audio_stream_writes += 1;
         let link = self.denial.link.clone();
         cx.spawn(async move |this, cx| {
-            let result = link.set_audio_stream(id, (level * 100.0).round() as u8).await;
+            let result = link
+                .set_audio_stream(id, (level * 100.0).round() as u8)
+                .await;
             let _ = this.update(cx, |view, cx| {
                 view.denial.audio_stream_writes -= 1;
                 if let Err(Refusal(why)) = result {
-                    view.note(fill("Could not change {what}: {why}", &[
-                        ("what", &say("Application audio").to_lowercase()),
-                        ("why", &why),
-                    ]), cx);
+                    view.note(
+                        fill(
+                            "Could not change {what}: {why}",
+                            &[
+                                ("what", &say("Application audio").to_lowercase()),
+                                ("why", &why),
+                            ],
+                        ),
+                        cx,
+                    );
                 }
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
     pub(super) fn follow_volume(&mut self, cx: &mut Context<Self>) {
@@ -740,7 +800,8 @@ impl Settings {
                 }) else {
                     return;
                 };
-                let (volume, streams) = futures_lite::future::zip(link.volume(), link.audio_streams()).await;
+                let (volume, streams) =
+                    futures_lite::future::zip(link.volume(), link.audio_streams()).await;
                 let taken = this.update(cx, |view, cx| {
                     if view.denial.audio_stream_revision == revision
                         && view.denial.audio_stream_writes == 0
@@ -766,14 +827,82 @@ impl Settings {
     /// Reads the lock PIN's length and the enrolled fingers.
     pub(super) fn read_lock(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let length = cx.background_spawn(async { lock::pin_length() }).await;
+            let (length, encryption) = cx
+                .background_spawn(async { (lock::pin_length(), lock::encryption()) })
+                .await;
             let _ = this.update(cx, |view, cx| {
-                view.lock.pin_length = length;
-                cx.notify();
+                if (view.lock.pin_length, view.lock.encryption) != (length, encryption) {
+                    view.lock.pin_length = length;
+                    view.lock.encryption = encryption;
+                    cx.notify();
+                }
             });
         })
         .detach();
         self.read_fingers(cx);
+    }
+
+    /// Islands over Lock screen and security on a phone that encrypts the
+    /// person's data. While it is not encrypted, red ones: the first opens
+    /// the manual's steps to encrypt it, and a second says when the phone has
+    /// no TrustZone to keep the key securely. A green one says when it is
+    /// encrypted under a key that TrustZone KeyMint seals.
+    pub(super) fn encryption_islands(&self, layer: Layer, cx: &mut Context<Self>) -> Vec<Div> {
+        let Some(encryption) = self.lock.encryption else {
+            return Vec::new();
+        };
+        if encryption.home {
+            if !encryption.hardware_key {
+                return Vec::new();
+            }
+            return vec![
+                self.tinted_island(self.look.palette.success)
+                    .child(self.row(
+                        "encryption",
+                        None,
+                        "Your data is encrypted",
+                        Some(say("Protected by a hardware-backed key")),
+                        (true, true),
+                    )),
+            ];
+        }
+        let error = self.look.palette.error;
+        let row = self
+            .row(
+                "encryption",
+                None,
+                "Your data is not encrypted",
+                Some(say("The manual shows how to encrypt it")),
+                (true, true),
+            )
+            .child(icon(Icon::Outgoing, px(20.), solid(error)));
+        let row = self.live(row, layer.live(), cx, |_, _, cx| {
+            cx.open_url(match language() {
+                Language::Chinese => ENCRYPT_MANUAL_CHINESE,
+                _ => ENCRYPT_MANUAL,
+            })
+        });
+        let mut parts = vec![self.tinted_island(error).child(row)];
+        if encryption.trustzone == Some(false) {
+            parts.push(self.tinted_island(error).child(self.row(
+                "no-trustzone",
+                None,
+                "This device cannot encrypt securely",
+                Some(say(
+                    "It lacks the hardware, or the driver for it, to keep the encryption key safe",
+                )),
+                (true, true),
+            )));
+        }
+        parts
+    }
+
+    /// An island in `color`, the error's red or the success's green.
+    fn tinted_island(&self, color: u32) -> Div {
+        island(&self.look)
+            .bg(tint(color, 0.16))
+            .border_1()
+            .border_color(tint(color, 0.45))
     }
 
     /// The fingerprints, behind the PIN: asked for, or set first when there
@@ -1033,5 +1162,40 @@ impl PinRequest {
 fn parse_rgb(text: &str) -> Option<u32> {
     let text = text.trim().trim_start_matches('#');
     (text.len() == 6 && text.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| u32::from_str_radix(text, 16).ok()).flatten()
+        .then(|| u32::from_str_radix(text, 16).ok())
+        .flatten()
+}
+
+/// Where a duration scale lies on a speed slider from `slowest` (0) to
+/// `fastest` (1), evenly in ratio; None for a scale that is no duration.
+fn speed_level(scale: f32, fastest: f32, slowest: f32) -> Option<f32> {
+    (scale > 0.0 && scale.is_finite())
+        .then(|| ((slowest / scale).ln() / (slowest / fastest).ln()).clamp(0.0, 1.0))
+}
+
+/// The duration scale at `level` on a speed slider from `slowest` (0) to
+/// `fastest` (1).
+fn speed_scale(level: f32, fastest: f32, slowest: f32) -> f32 {
+    slowest * (fastest / slowest).powf(level.clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod speed_tests {
+    use super::{speed_level, speed_scale};
+
+    #[test]
+    fn the_tuned_speed_is_in_the_middle_and_the_ends_are_the_bounds() {
+        assert_eq!(speed_level(1.0, 0.5, 2.0), Some(0.5));
+        assert_eq!(speed_level(2.0, 0.5, 2.0), Some(0.0));
+        assert_eq!(speed_level(0.5, 0.5, 2.0), Some(1.0));
+        assert_eq!(speed_level(0.0, 0.5, 2.0), None);
+        assert!((speed_scale(0.5, 0.5, 2.0) - 1.0).abs() < 1e-6);
+        assert!((speed_scale(1.0, 0.5, 2.0) - 0.5).abs() < 1e-6);
+        assert!((speed_scale(0.0, 0.5, 2.0) - 2.0).abs() < 1e-6);
+        for step in 0..=100 {
+            let level = step as f32 / 100.0;
+            let back = speed_level(speed_scale(level, 0.5, 2.0), 0.5, 2.0).unwrap();
+            assert!((back - level).abs() < 1e-4, "{level}");
+        }
+    }
 }

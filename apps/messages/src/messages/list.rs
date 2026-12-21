@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use denial_contacts::dialable;
-use denial_look::mobile::{AVATAR, GROUP_HEIGHT, TOUCH, content_top};
+use denial_look::mobile::{AVATAR, CONTENT_EDGE, GROUP_HEIGHT, ISLAND_GAP, ROW_AVATAR, TOUCH};
 use denial_look::{CONTROL_FILL, INSET, MIN_RADIUS, floating};
 use denial_look_gpui::{
     Icon, chip, color, control_radius, glass_group, icon, island_edge, island_fill, island_run,
@@ -25,8 +25,6 @@ use denial_look_gpui::input::TextInput;
 
 /// A row's padding from its island's edge.
 const ROW_PAD: f32 = 16.0;
-/// A row's avatar.
-const ROW_AVATAR: f32 = 42.0;
 /// Between a row's avatar and its text.
 const ROW_GAP: f32 = 12.0;
 
@@ -38,23 +36,7 @@ pub(super) enum Section {
     Earlier,
 }
 
-/// Where a row sits in its section island: the first carries the island's
-/// top corners and label, the last its bottom corners.
-#[derive(Clone, Copy)]
-struct Segment {
-    first: bool,
-    last: bool,
-}
-
-impl Segment {
-    /// Item `ix` of a list whose items fall into islands by `key`.
-    fn of<K: PartialEq>(ix: usize, count: usize, key: impl Fn(usize) -> K) -> Self {
-        Self {
-            first: ix == 0 || key(ix - 1) != key(ix),
-            last: ix + 1 == count || key(ix + 1) != key(ix),
-        }
-    }
-}
+use denial_look_gpui::Segment;
 
 impl Messages {
     /// What a conversation list shows, as indices into `conversations`:
@@ -141,8 +123,8 @@ impl Messages {
                 let motion = this.item_motion(layer, ix.saturating_sub(first), lift.is_some(), now);
                 place(
                     div()
-                        .px(px(INSET))
-                        .when(ix == 0, |item| item.pt(px(content_top() - INSET)))
+                        .px(px(CONTENT_EDGE))
+                        .when(ix == 0, |item| item.pt(px(this.first_item_top())))
                         .when(ix + 1 == shown.len(), |item| {
                             item.pb(px(this.list_bottom(Instant::now())))
                         })
@@ -173,9 +155,9 @@ impl Messages {
             Link::Connecting => return div().into_any_element(),
             Link::Unavailable(reason) => self.state_island(
                 Icon::Alert,
-                reason,
-                "dmail keeps your messages and sends them. Until Messages reaches it, nothing \
-                 can be shown or sent.",
+                tr(reason),
+                tr("dmail keeps your messages and sends them. Until Messages reaches it, nothing \
+                 can be shown or sent."),
                 Some(self.button(
                     "reconnect",
                     Face::Both(Icon::Retry, tr("Try again")),
@@ -206,8 +188,8 @@ impl Messages {
             ),
         };
         div()
-            .px(px(INSET))
-            .pt(px(content_top()))
+            .px(px(CONTENT_EDGE))
+            .pt(px(self.screen_top()))
             .child(place(island, self.item_motion(layer, 0, false, now)))
             .into_any_element()
     }
@@ -249,26 +231,28 @@ impl Messages {
         if let Some(t) = lift {
             island = island.shadow(lifted(t));
         }
-        div().when(segment.first, |item| item.pt(px(INSET))).child(
-            island
-                .children(label.map(|label| {
-                    div()
-                        .px(px(ROW_PAD))
-                        .pt(px(11.))
-                        .pb(px(3.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(solid(look.accent_text))
-                        .child(label.to_uppercase())
-                }))
-                .children((!segment.first).then(|| {
-                    div()
-                        .h(px(1.))
-                        .ml(px(ROW_PAD + ROW_AVATAR + ROW_GAP))
-                        .bg(color(palette.separator, palette.separator_alpha))
-                }))
-                .child(row),
-        )
+        div()
+            .when(segment.first, |item| item.pt(px(ISLAND_GAP)))
+            .child(
+                island
+                    .children(label.map(|label| {
+                        div()
+                            .px(px(ROW_PAD))
+                            .pt(px(11.))
+                            .pb(px(3.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(solid(look.accent_text))
+                            .child(label.to_uppercase())
+                    }))
+                    .children((!segment.first).then(|| {
+                        div()
+                            .h(px(1.))
+                            .ml(px(ROW_PAD + ROW_AVATAR + ROW_GAP))
+                            .bg(color(palette.separator, palette.separator_alpha))
+                    }))
+                    .child(row),
+            )
     }
 
     /// The press of a row in a segment, its corners matching the island's.
@@ -584,8 +568,8 @@ impl Messages {
                 };
                 place(
                     div()
-                        .px(px(INSET))
-                        .when(ix == 0, |item| item.pt(px(content_top() - INSET)))
+                        .px(px(CONTENT_EDGE))
+                        .when(ix == 0, |item| item.pt(px(this.first_item_top())))
                         .when(ix + 1 == count, |item| {
                             item.pb(px(this.list_bottom(Instant::now())))
                         })
@@ -666,8 +650,8 @@ impl Messages {
                 };
                 place(
                     div()
-                        .px(px(INSET))
-                        .when(ix == 0, |item| item.pt(px(content_top() - INSET)))
+                        .px(px(CONTENT_EDGE))
+                        .when(ix == 0, |item| item.pt(px(this.first_item_top())))
                         .when(ix + 1 >= count, |item| {
                             item.pb(px(this.list_bottom(Instant::now())))
                         })
@@ -905,7 +889,7 @@ impl Messages {
         Some(
             div()
                 .absolute()
-                .top(px(INSET * 2. - self.top_away.away()) + px(GROUP_HEIGHT))
+                .top(px(self.status_top + INSET * 2. - self.top_away.away()) + px(GROUP_HEIGHT))
                 .right(px(INSET))
                 .opacity(self.dim(now))
                 .child(

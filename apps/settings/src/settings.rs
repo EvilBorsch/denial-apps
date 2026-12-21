@@ -6,21 +6,22 @@
 //! its own screens, in `networks`.
 
 mod android;
+mod app_info;
 mod bound;
+mod call_volume;
 mod cellular;
 mod color;
-mod call_volume;
-mod developer;
-mod devices;
-mod display_controls;
-mod dialogs;
 mod cursor;
 mod default_apps;
-mod fingers;
+mod developer;
+mod devices;
+mod dialogs;
+mod display_controls;
 mod environment;
+mod fingers;
 mod home;
-mod input;
 mod idle_power;
+mod input;
 mod lights;
 mod monitor;
 mod networks;
@@ -29,13 +30,13 @@ mod page;
 mod panel;
 mod parts;
 mod permissions;
-mod position;
 mod phone;
 mod plugin_options;
 mod plugins;
+mod position;
+mod power;
 mod profile;
 mod scales;
-mod power;
 mod shortcuts;
 mod system;
 mod wallpapers;
@@ -47,16 +48,18 @@ use std::time::{Duration, Instant};
 
 use futures_lite::FutureExt;
 
-use denial_look::mobile::{GROUP_HEIGHT, ScrollAway, bottom_inset, content_bottom};
+use denial_look::mobile::{
+    CONTENT_EDGE, GROUP_HEIGHT, ISLAND_GAP, ScrollAway, bottom_inset, content_bottom,
+};
 use denial_look::{INSET, Look, SettingsWatch, Tween, decelerate, ease_out_cubic, motion, stagger};
 use denial_look_gpui::input::{Submitted, TextInput};
 use denial_look_gpui::{
-    Icon, backing, chip, color, control_radius, glass_group, icon, say, shadow, solid,
+    Icon, backing, chip, color, control_radius, glass_group, icon, modal_layer, say, shadow, solid,
 };
 use gpui::{
-    AnyElement, App, AsyncApp, Context, Div, ElementId, Entity, FocusHandle, Focusable, Font, KeyboardInset,
-    ScrollHandle, SharedString, Stateful, Subscription, Task, WeakEntity, Window, actions, div, prelude::*,
-    px,
+    AnyElement, App, AsyncApp, Context, Div, ElementId, Entity, FocusHandle, Focusable, Font,
+    KeyboardInset, ScrollHandle, SharedString, Stateful, Subscription, Task, WeakEntity, Window,
+    actions, div, prelude::*, px,
 };
 
 use crate::about;
@@ -116,6 +119,8 @@ enum Screen {
     Countries,
     /// The country for manual weather lookup.
     WeatherCountries,
+    /// Apps currently registered for UnifiedPush notifications.
+    PushApps,
     /// On-screen keyboard word suggestion languages.
     SuggestionLanguages,
     /// Keyboard XKB layout choices.
@@ -123,6 +128,10 @@ enum Screen {
     /// One Android app, by its package.
     AndroidApp {
         package: SharedString,
+    },
+    /// One app that is not Android's, by its desktop entry's id.
+    App {
+        id: SharedString,
     },
     /// The options of one plugin, by its page's id.
     PluginOptions {
@@ -146,6 +155,7 @@ impl PartialEq for Screen {
             | (Screen::Zones, Screen::Zones)
             | (Screen::Countries, Screen::Countries)
             | (Screen::WeatherCountries, Screen::WeatherCountries)
+            | (Screen::PushApps, Screen::PushApps)
             | (Screen::SuggestionLanguages, Screen::SuggestionLanguages)
             | (Screen::KeyboardLayouts, Screen::KeyboardLayouts)
             | (Screen::Charging { .. }, Screen::Charging { .. }) => true,
@@ -153,6 +163,7 @@ impl PartialEq for Screen {
             (Screen::Network { id: a, .. }, Screen::Network { id: b, .. }) => a == b,
             (Screen::Device { path: a }, Screen::Device { path: b }) => a == b,
             (Screen::AndroidApp { package: a }, Screen::AndroidApp { package: b }) => a == b,
+            (Screen::App { id: a }, Screen::App { id: b }) => a == b,
             (Screen::PluginOptions { page: a }, Screen::PluginOptions { page: b }) => a == b,
             _ => false,
         }
@@ -174,17 +185,42 @@ impl Screen {
             Screen::Zones => "zones",
             Screen::Countries => "countries",
             Screen::WeatherCountries => "weather-countries",
+            Screen::PushApps => "push-apps",
             Screen::SuggestionLanguages => "suggestion-languages",
             Screen::KeyboardLayouts => "keyboard-layouts",
             Screen::AndroidApp { .. } => "android-app",
+            Screen::App { .. } => "app",
             Screen::PluginOptions { .. } => "plugin-options",
             Screen::Charging { .. } => "charging",
         }
     }
 
-    /// The page with id `id`, or the screen named `charging`, which other
-    /// programs open as a page.
+    /// The page with id `id`, or a screen other programs open as a page:
+    /// `charging`, `android-app:<package>`, or `app:<desktop id>` (an
+    /// Android app's id opens its Android screen).
     fn named(id: &str) -> Option<Self> {
+        if let Some(package) = id.strip_prefix("android-app:") {
+            let valid = !package.is_empty()
+                && package
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_');
+            return valid.then(|| Screen::AndroidApp {
+                package: package.to_owned().into(),
+            });
+        }
+        if let Some(app) = id.strip_prefix("app:") {
+            if !app.ends_with(".desktop") || app.contains('/') {
+                return None;
+            }
+            return Some(match apps::find(app).and_then(|found| found.android) {
+                Some(android) => Screen::AndroidApp {
+                    package: android.package.into(),
+                },
+                None => Screen::App {
+                    id: app.to_owned().into(),
+                },
+            });
+        }
         match id {
             "charging" => Some(Screen::Charging {
                 from_battery: false,
@@ -369,14 +405,27 @@ type OnConfirm = Rc<dyn Fn(&mut Settings, &mut Window, &mut Context<Settings>)>;
 #[derive(Clone)]
 enum Dialog {
     /// One of a few options, the picked one marked.
-    OutputScale { name: String },
-    OutputPosition { name: String },
-    ProfilePhoto { image: std::sync::Arc<gpui::Image> },
+    OutputScale {
+        name: String,
+    },
+    OutputPosition {
+        name: String,
+    },
+    ProfilePhoto {
+        image: std::sync::Arc<gpui::Image>,
+    },
     TextEdit {
         title: SharedString,
         detail: &'static str,
         valid: Rc<dyn Fn(&str) -> bool>,
         save: Rc<dyn Fn(&mut Settings, String, &mut Context<Settings>)>,
+    },
+    /// Waits for the shortcut the user presses, for a new one or to change
+    /// `existing`. Denial records it while `_recording` lives, so closing
+    /// the dialog any way stops it.
+    RecordShortcut {
+        existing: Option<(String, serde_json::Value)>,
+        _recording: Rc<Task<()>>,
     },
     Pick {
         title: SharedString,
@@ -405,9 +454,13 @@ enum Dialog {
     },
     /// A network that does not say its name; `error` says why it is asked
     /// again.
-    Hidden { error: Option<&'static str> },
+    Hidden {
+        error: Option<&'static str>,
+    },
     /// The SIM's PIN; `error` says why it is asked again.
-    Pin { error: Option<&'static str> },
+    Pin {
+        error: Option<&'static str>,
+    },
     /// What Settings' Bluetooth agent asks while pairing with `name`.
     Pairing {
         name: SharedString,
@@ -430,14 +483,22 @@ enum Dialog {
         fingers: bool,
     },
     /// The current lock PIN and a new one, twice.
-    ChangePin { error: Option<&'static str> },
+    ChangePin {
+        error: Option<&'static str>,
+    },
     /// The lock PIN, before the fingerprints open.
-    CheckPin { error: Option<&'static str> },
+    CheckPin {
+        error: Option<&'static str>,
+    },
     /// The account password, to remove the lock PIN.
-    ClearPin { error: Option<&'static str> },
+    ClearPin {
+        error: Option<&'static str>,
+    },
     /// A name for a fingerprint to add, or for `finger`, which can also be
     /// removed here.
-    Finger { finger: Option<String> },
+    Finger {
+        finger: Option<String>,
+    },
     /// The date, or the time of day, to set the clock to; `error` says why
     /// it is asked again.
     Clock {
@@ -446,6 +507,10 @@ enum Dialog {
     },
     /// The city name for manual weather lookup.
     WeatherCity,
+    /// The ntfy server base URL for UnifiedPush.
+    PushServer,
+    /// An optional auth token or user:password for a private ntfy server.
+    PushAuth,
 }
 
 /// Wi-Fi as Settings knows it.
@@ -500,6 +565,9 @@ struct Lock {
     /// The lock PIN's length, 0 for the password; None until read, or when
     /// Denial's helper does not answer.
     pin_length: Option<u32>,
+    /// What the phone's encryption says; None until read, or where the
+    /// phone does not encrypt.
+    encryption: Option<crate::lock::Encryption>,
     /// A change is on its way to the helper.
     busy: bool,
 }
@@ -720,6 +788,10 @@ pub struct Settings {
     country_field: Entity<TextInput>,
     /// The city name for manual weather lookup.
     city_field: Entity<TextInput>,
+    /// The ntfy server URL for UnifiedPush.
+    push_server_field: Entity<TextInput>,
+    /// Optional auth token for a private ntfy server.
+    push_auth_field: Entity<TextInput>,
     /// What to look for among the keyboard layouts.
     layout_field: Entity<TextInput>,
     /// The slider under a finger or the mouse.
@@ -751,6 +823,9 @@ pub struct Settings {
     /// Live status of `org.denialwm.Weather` on the session bus, read while
     /// Date and time shows.
     weather: Option<crate::weather::Status>,
+    /// Live status of `org.denialwm.Push` on the session bus, read while
+    /// Notifications or Registered apps shows.
+    push: Option<crate::push::Status>,
     /// The country the Wi-Fi rules follow; None while none is set.
     country: Option<&'static str>,
     storage: Storage,
@@ -758,6 +833,7 @@ pub struct Settings {
     wallpapers: Wallpapers,
     bluetooth: Bluetooth,
     android: android::Android,
+    app_info: app_info::AppInfo,
     /// The monitor beside the phone, read every few seconds; None without
     /// one.
     monitor: Option<denial::Monitor>,
@@ -783,6 +859,8 @@ pub struct Settings {
     call_volume: call_volume::State,
     /// Reading the clock again every second, while Date and time shows.
     reading_clock: Option<Task<()>>,
+    /// Reading UnifiedPush state while Notifications or Registered apps shows.
+    reading_push: Option<Task<()>>,
     /// Reading the data link's traffic every two seconds, while Mobile
     /// network shows; its times move on meanwhile.
     reading_mobile: Option<Task<()>>,
@@ -825,8 +903,7 @@ impl Settings {
         });
         let hidden_name = cx.new(|cx| TextInput::new("Network name", &look, 1, cx));
         let environment_search = cx.new(|cx| TextInput::new("Search applications", &look, 1, cx));
-        let environment_name =
-            cx.new(|cx| TextInput::new("e.g. MOZ_ENABLE_WAYLAND", &look, 1, cx));
+        let environment_name = cx.new(|cx| TextInput::new("e.g. MOZ_ENABLE_WAYLAND", &look, 1, cx));
         let environment_value = cx.new(|cx| TextInput::new("e.g. 1", &look, 1, cx));
         let code_field = cx.new(|cx| TextInput::new("Code", &look, 1, cx));
         let name_field = cx.new(|cx| TextInput::new("Phone name", &look, 1, cx));
@@ -837,6 +914,7 @@ impl Settings {
         let input = input::Input::new(&look, cx);
         let country_field = cx.new(|cx| TextInput::new("Search countries", &look, 1, cx));
         let city_field = cx.new(|cx| TextInput::new("City name", &look, 1, cx));
+        let push_server_field = cx.new(|cx| TextInput::new("https://ntfy.sh", &look, 1, cx));
         let layout_field = cx.new(|cx| TextInput::new("Search layouts", &look, 1, cx));
         let secret = |hint: &str, cx: &mut Context<Self>| {
             cx.new(|cx| {
@@ -845,6 +923,7 @@ impl Settings {
                 input
             })
         };
+        let push_auth_field = secret("Access token", cx);
         let pin = secret("PIN", cx);
         let current_pin = secret("Current PIN", cx);
         let new_pin = secret("New PIN", cx);
@@ -880,22 +959,34 @@ impl Settings {
             cx.observe(&wallhaven_field, |this, _, cx| this.typed_wallhaven(cx)),
             cx.observe(&country_field, |_, _, cx| cx.notify()),
             cx.observe(&city_field, |_, _, cx| cx.notify()),
+            cx.observe(&push_server_field, |_, _, cx| cx.notify()),
+            cx.observe(&push_auth_field, |_, _, cx| cx.notify()),
             cx.observe(&layout_field, |_, _, cx| cx.notify()),
             cx.subscribe_in(
                 &wallhaven_field,
                 window,
                 |this, _, _: &Submitted, window, cx| this.submit_wallhaven(window, cx),
             ),
-            cx.subscribe_in(&output_field, window, |this, _, _: &Submitted, window, cx| {
-                this.submit_dialog(window, cx)
-            }),
+            cx.subscribe_in(
+                &output_field,
+                window,
+                |this, _, _: &Submitted, window, cx| this.submit_dialog(window, cx),
+            ),
             cx.subscribe_in(
                 &clock_field,
                 window,
                 |this, _, _: &Submitted, window, cx| this.submit_dialog(window, cx),
             ),
+            cx.subscribe_in(&city_field, window, |this, _, _: &Submitted, window, cx| {
+                this.submit_dialog(window, cx)
+            }),
             cx.subscribe_in(
-                &city_field,
+                &push_server_field,
+                window,
+                |this, _, _: &Submitted, window, cx| this.submit_dialog(window, cx),
+            ),
+            cx.subscribe_in(
+                &push_auth_field,
                 window,
                 |this, _, _: &Submitted, window, cx| this.submit_dialog(window, cx),
             ),
@@ -1002,6 +1093,8 @@ impl Settings {
             wallhaven_field,
             country_field,
             city_field,
+            push_server_field,
+            push_auth_field,
             layout_field,
             sliding: None,
             notice: None,
@@ -1052,6 +1145,7 @@ impl Settings {
             },
             clock: None,
             weather: None,
+            push: None,
             storage: Storage::default(),
             installed: Installed::default(),
             wallpapers: Wallpapers {
@@ -1063,12 +1157,14 @@ impl Settings {
             reading_volume: None,
             call_volume: call_volume::State::new(bus),
             reading_clock: None,
+            reading_push: None,
             country: country::read(),
             reading_mobile: None,
             reading_flow: None,
             _unlocking: Task::ready(()),
             bluetooth: Bluetooth::default(),
             android: android::Android::default(),
+            app_info: app_info::AppInfo::default(),
             monitor: None,
             _monitor: cx.spawn_in(window, async move |this, cx| {
                 Self::follow_monitor(this, cx).await
@@ -1127,6 +1223,8 @@ impl Settings {
             &self.wallhaven_field,
             &self.country_field,
             &self.city_field,
+            &self.push_server_field,
+            &self.push_auth_field,
             &self.layout_field,
             &self.input.layouts,
             &self.input.options,
@@ -1313,13 +1411,24 @@ impl Settings {
         self.follow_volume(cx);
         self.follow_input(cx);
         self.follow_clock(cx);
+        self.follow_push(cx);
         self.follow_traffic(cx);
         self.follow_flow(cx);
         self.follow_android(cx);
+        self.follow_app_info(cx);
         if self.screen.is_page("storage") {
             self.read_storage(cx);
         }
-        if self.screen.is_page("apps") || self.screen.is_page("battery") || self.screen.is_page("power") || self.screen.is_page("permissions") || self.screen.is_page("location") || self.screen.is_page("environment") || self.screen.is_page("shortcuts") || matches!(self.screen, Screen::Charging { .. }) {
+        if self.screen.is_page("apps")
+            || self.screen.is_page("battery")
+            || self.screen.is_page("power")
+            || self.screen.is_page("permissions")
+            || self.screen.is_page("remote-control")
+            || self.screen.is_page("location")
+            || self.screen.is_page("environment")
+            || self.screen.is_page("shortcuts")
+            || matches!(self.screen, Screen::Charging { .. })
+        {
             self.read_apps(cx);
         }
         if self.screen.is_page("time") || self.screen == Screen::Countries {
@@ -1467,12 +1576,16 @@ impl Settings {
             Screen::Zones | Screen::Countries | Screen::WeatherCountries => {
                 catalog::page("time").map_or(Screen::Home, Screen::Page)
             }
+            Screen::PushApps => {
+                catalog::page("notifications").map_or(Screen::Home, Screen::Page)
+            }
             Screen::SuggestionLanguages | Screen::KeyboardLayouts => {
                 catalog::page("language").map_or(Screen::Home, Screen::Page)
             }
             Screen::AndroidApp { .. } => {
                 catalog::page("android").map_or(Screen::Home, Screen::Page)
             }
+            Screen::App { .. } => catalog::page("apps").map_or(Screen::Home, Screen::Page),
             Screen::PluginOptions { .. } => {
                 catalog::page("plugins").map_or(Screen::Home, Screen::Page)
             }
@@ -1654,9 +1767,8 @@ impl Settings {
             Screen::Page(page) => match page.content {
                 Content::Settings(sections) if page.id == "sound" => {
                     let mut parts = self.page(sections, layer, cx);
-                    parts.push(
-                        self.heading_row("Application audio", self.audio_actions(layer, cx)),
-                    );
+                    parts
+                        .push(self.heading_row("Application audio", self.audio_actions(layer, cx)));
                     parts.push(self.application_audio(layer, cx));
                     parts
                 }
@@ -1668,6 +1780,16 @@ impl Settings {
                 Content::Settings(sections) if page.id == "power" => {
                     let mut parts = self.charging_link(false, layer, cx);
                     parts.extend(self.page(sections, layer, cx));
+                    parts
+                }
+                Content::Settings(sections) if page.id == "security" => {
+                    let mut parts = self.encryption_islands(layer, cx);
+                    parts.extend(self.page(sections, layer, cx));
+                    parts
+                }
+                Content::Settings(sections) if page.id == "remote-control" => {
+                    let mut parts = self.page(sections, layer, cx);
+                    parts.extend(self.remote_control_apps(layer, cx));
                     parts
                 }
                 Content::Settings(sections) => self.page(sections, layer, cx),
@@ -1709,9 +1831,11 @@ impl Settings {
             Screen::Zones => self.zones_screen(layer, cx),
             Screen::Countries => self.countries_screen(false, layer, cx),
             Screen::WeatherCountries => self.countries_screen(true, layer, cx),
+            Screen::PushApps => self.push_apps_screen(layer, cx),
             Screen::SuggestionLanguages => self.suggestion_languages_screen(layer, cx),
             Screen::KeyboardLayouts => self.keyboard_layouts_screen(layer, cx),
             Screen::AndroidApp { package } => self.android_app_screen(package, layer, cx),
+            Screen::App { id } => self.app_screen(id, layer, cx),
             Screen::PluginOptions { page } => self.plugin_options_screen(page, layer, cx),
             Screen::Charging { from_battery } => self.charging_screen(*from_battery, layer, cx),
         }
@@ -1751,12 +1875,12 @@ impl Settings {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&scroll)
-            .px(px(INSET))
+            .px(px(CONTENT_EDGE))
             .pt(px(denial_look::mobile::content_top()))
             .pb(px(self.list_bottom(now)))
             .flex()
             .flex_col()
-            .gap(px(INSET))
+            .gap(px(ISLAND_GAP))
             .children(
                 parts
                     .into_iter()
@@ -1788,6 +1912,14 @@ impl Settings {
             );
         if layer.live() {
             layer_div = layer_div
+                // Under a dialog the screen only dims; this takes the touches
+                // over it, so a tap that closes the dialog never also moves
+                // the slider or presses the row under the finger.
+                .when(self.dialog.is_some(), |layer_div| {
+                    layer_div.child(modal_layer(0.0).id("dialog-dim").on_click(
+                        cx.listener(|this, _, window, cx| this.dismiss(window, cx)),
+                    ))
+                })
                 .child(self.bottom_zone(bottom_inset(self.keyboard.height(now)), now, cx))
                 .on_click(cx.listener(|this, _, window, cx| this.dismiss(window, cx)));
         }
@@ -1809,21 +1941,22 @@ impl Settings {
                 .opacity(fade.progress(now))
                 .child(chip(&self.look).child(note.clone()))
         });
-        let apply = self.apply_button(cx);
-        let dialog = self
-            .dialog
-            .as_ref()
-            .map(|(dialog, shown)| self.dialog_island(dialog, *shown, now, cx));
-        div()
+        let zone = div()
             .absolute()
             .left_0()
             .right_0()
             .bottom_0()
-            .px(px(INSET))
-            .pb(px(inset))
-            .children(notice)
-            .children(apply)
-            .children(dialog)
+            .children(notice);
+        match &self.dialog {
+            // On the window's edge, the whole width.
+            Some((dialog, shown)) => {
+                zone.child(self.dialog_sheet(dialog, *shown, now, inset, cx))
+            }
+            None => zone
+                .px(px(INSET))
+                .pb(px(inset))
+                .children(self.apply_button(cx)),
+        }
     }
 
     /// The button in the window's bottom corner while the shown page holds
@@ -1908,9 +2041,8 @@ impl Settings {
             .filter(|_| self.arrival.gone(now).is_some())
             .map(|screen| contents(screen, Layer::Leaving, cx));
         let shown = contents(&self.screen, Layer::Shown, cx);
-        let replay_top = self.screen == Screen::Home
-            && !self.searching
-            && self.arrival.gone(now).is_none();
+        let replay_top =
+            self.screen == Screen::Home && !self.searching && self.arrival.gone(now).is_none();
         div()
             .absolute()
             .top(px(if replay_top {
@@ -1962,6 +2094,7 @@ impl Settings {
             Screen::Zones => "Time zone".into(),
             Screen::Countries => "Country or region".into(),
             Screen::WeatherCountries => "Country".into(),
+            Screen::PushApps => "Registered apps".into(),
             Screen::SuggestionLanguages => "Suggestion languages".into(),
             Screen::KeyboardLayouts => "Keyboard layout".into(),
             Screen::Charging { .. } => "Battery and charging".into(),
@@ -1970,6 +2103,7 @@ impl Settings {
                 .android_app(package)
                 .map(|app| app.name.clone().into())
                 .unwrap_or_default(),
+            Screen::App { id } => self.app_title(id),
         };
         self.top_row()
             .when(show_back, |row| row.child(self.back_button(layer, cx)))
@@ -1988,11 +2122,7 @@ impl Settings {
         }
     }
 
-    fn wide_scroll(
-        id: &'static str,
-        scroll: &ScrollHandle,
-        bottom: f32,
-    ) -> Stateful<Div> {
+    fn wide_scroll(id: &'static str, scroll: &ScrollHandle, bottom: f32) -> Stateful<Div> {
         div()
             .cull_offscreen()
             .id(id)
@@ -2071,17 +2201,19 @@ impl Settings {
                     .px(px(INSET))
                     .child(self.home_top(Layer::Shown, cx)),
             )
-            .child(self.marked(
-                "list-pane",
-                &home_scroll,
-                Self::wide_scroll("sidebar-pages", &home_scroll, bottom).children(
-                    self.home(selected, Layer::Shown, cx)
-                        .into_iter()
-                        .enumerate()
-                        // Only launch moves the list's islands.
-                        .map(|(ix, part)| parts::place(part, self.arrival.item(ix, now))),
+            .child(
+                self.marked(
+                    "list-pane",
+                    &home_scroll,
+                    Self::wide_scroll("sidebar-pages", &home_scroll, bottom).children(
+                        self.home(selected, Layer::Shown, cx)
+                            .into_iter()
+                            .enumerate()
+                            // Only launch moves the list's islands.
+                            .map(|(ix, part)| parts::place(part, self.arrival.item(ix, now))),
+                    ),
                 ),
-            ));
+            );
 
         let detail = div()
             .id("settings-detail")
@@ -2091,7 +2223,11 @@ impl Settings {
             .relative()
             .overflow_hidden();
         let detail = if screen == Screen::Home {
-            detail.child(div().p(px(INSET)).child(self.notice_row("Select a setting")))
+            detail.child(
+                div()
+                    .p(px(INSET))
+                    .child(self.notice_row("Select a setting")),
+            )
         } else {
             // A page is named by its row of the list, so it starts at the
             // top. What a page opens has no row: it keeps its name, and
@@ -2121,42 +2257,40 @@ impl Settings {
                     .flex()
                     .flex_col()
                     .opacity(dim * fade)
-                    .child(self.marked(
-                        "page-pane",
-                        &detail_scroll,
-                        Self::wide_scroll(screen.key(), &detail_scroll, bottom)
-                            .when(opened, |pane| pane.pt_0())
-                            .child(
-                                div()
-                                    .w_full()
-                                    .max_w(px(page_width))
-                                    // In a pane wider than the page, the
-                                    // page sits in its middle.
-                                    .mx_auto()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(INSET))
-                                    .children(
-                                        header.map(|header| parts::place(header, motion(0))),
-                                    )
-                                    .children(
-                                        parts.into_iter().enumerate().map(|(ix, part)| {
-                                            parts::place(part, motion(ix + 1))
-                                        }),
-                                    ),
-                            ),
-                    )),
+                    .child(
+                        self.marked(
+                            "page-pane",
+                            &detail_scroll,
+                            Self::wide_scroll(screen.key(), &detail_scroll, bottom)
+                                .when(opened, |pane| pane.pt_0())
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .max_w(px(page_width))
+                                        // In a pane wider than the page, the
+                                        // page sits in its middle.
+                                        .mx_auto()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(INSET))
+                                        .children(
+                                            header.map(|header| parts::place(header, motion(0))),
+                                        )
+                                        .children(
+                                            parts.into_iter().enumerate().map(|(ix, part)| {
+                                                parts::place(part, motion(ix + 1))
+                                            }),
+                                        ),
+                                ),
+                        ),
+                    ),
             )
         };
-        div()
-            .size_full()
-            .flex()
-            .child(sidebar)
-            .child(
-                detail
-                    .child(self.bottom_zone(bottom, now, cx))
-                    .on_click(cx.listener(|this, _, window, cx| this.dismiss(window, cx))),
-            )
+        div().size_full().flex().child(sidebar).child(
+            detail
+                .child(self.bottom_zone(bottom, now, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.dismiss(window, cx))),
+        )
     }
 }
 
@@ -2241,8 +2375,7 @@ impl Settings {
             .map(|screen| self.layer(&screen, Layer::Leaving, width, now, cx));
         let screen = self.screen.clone();
         let shown = self.layer(&screen, Layer::Shown, width, now, cx);
-        root
-            .children(leaving)
+        root.children(leaving)
             .child(shown)
             .child(self.top_group(width, now, cx))
             .children(self.sensor_ring(viewport))
