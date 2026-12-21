@@ -1,11 +1,12 @@
 //! Denial's application look for native Rust clients.
 //!
-//! Tokens follow Denial's docs/APPLICATION_MATERIALS.md and, on phones,
-//! docs/MOBILE_APP_MATERIALS.md: neutral glass for floating groups and chips,
-//! warm opaque surfaces for content. The user's appearance, accent, opacity,
-//! roundness and motion come from ~/.config/denial/settings.json, the
-//! accent taken from the wallpaper from Denial's
-//! ~/.local/state/denial/accent-color-v1, and `SettingsWatch` follows both.
+//! Tokens follow Denial's docs/MOBILE_APP_MATERIALS.md, on phones and in
+//! wide windows alike: the window frost, islands, glass groups and chips.
+//! The user's appearance, accent, opacity,
+//! roundness and motion come from the settings the running Denial session
+//! publishes in $XDG_RUNTIME_DIR/denial/settings.json, the accent taken from
+//! the wallpaper from Denial's ~/.local/state/denial/accent-color-v1, and
+//! `SettingsWatch` follows both.
 //! The language the apps' words are in comes from there too (`words`).
 
 pub mod spring;
@@ -43,6 +44,8 @@ pub mod palette {
         pub separator_alpha: f32,
         /// Error text, as in a chip that says a message was not sent.
         pub error: u32,
+        /// Success, as in an island that says the data is protected.
+        pub success: u32,
         /// Glass groups never go below this tint alpha.
         pub group_floor: f32,
         /// Chips never go below this tint alpha.
@@ -51,6 +54,15 @@ pub mod palette {
         /// frost less than this, so secondary text on an island keeps 4.5:1
         /// even over white frost (black frost in the light appearance).
         pub island_floor: f32,
+        /// Islands lit as panes: the foreground at this alpha over a ground
+        /// at least `ground_floor` deep, so islands read lighter than the
+        /// gutters, as they do in the light appearance, where the glass is
+        /// white. Zero keeps islands as deeper glass than the ground.
+        pub pane_lift: f32,
+        /// The window backing never tints the frost less than this while
+        /// islands are lit panes: deep enough that a lit island still keeps
+        /// secondary text at 4.5:1 over white frost.
+        pub ground_floor: f32,
         /// Black at this alpha under floating groups and islands.
         pub shadow_alpha: f32,
         /// Foreground at this alpha on the edge of groups and chips.
@@ -69,9 +81,12 @@ pub mod palette {
         separator: 0xB5B2AB,
         separator_alpha: 0x24 as f32 / 255.0,
         error: 0xFF8A80,
+        success: 0x81C995,
         group_floor: 0.30,
         chip_floor: 0.50,
         island_floor: 0.72,
+        pane_lift: 0.06,
+        ground_floor: 0.77,
         shadow_alpha: 0.18,
         edge_alpha: 0.12,
         island_edge_alpha: 0.0,
@@ -87,9 +102,12 @@ pub mod palette {
         separator: 0x625F59,
         separator_alpha: 0.16,
         error: 0xB3261E,
+        success: 0x188038,
         group_floor: 0.50,
         chip_floor: 0.70,
         island_floor: 0.86,
+        pane_lift: 0.0,
+        ground_floor: 0.0,
         shadow_alpha: 0.08,
         edge_alpha: 0.10,
         island_edge_alpha: 0.10,
@@ -265,6 +283,13 @@ pub mod mobile {
     /// Space between the on-screen keyboard and what rides on it: the
     /// gutter, as between any two islands.
     pub const KEYBOARD_GAP: f32 = super::INSET;
+    /// From a screen's content to the window's left and right edges: more
+    /// than the gutter between islands, so colored cards and islands don't
+    /// crowd the edge. The top group and the tab bar keep their own places.
+    pub const CONTENT_EDGE: f32 = 12.0;
+    /// Between two islands or cards on a phone screen, and under the top
+    /// group. A caption chip keeps the gutter to the island it names.
+    pub const ISLAND_GAP: f32 = 10.0;
     /// Smallest tappable control.
     pub const TOUCH: f32 = 48.0;
     /// Height of the top and of the bottom glass group.
@@ -275,8 +300,11 @@ pub mod mobile {
     pub const TAB_BAR: f32 = 52.0;
     /// Height of the composer field and its Send island.
     pub const COMPOSER_HEIGHT: f32 = 48.0;
-    /// Avatar in a list row, and in the top group.
+    /// Avatar of a person or thing shown on its own, as a search hit.
     pub const AVATAR: f32 = 46.0;
+    /// Avatar in a list row: a conversation, a call, a suggestion.
+    pub const ROW_AVATAR: f32 = 42.0;
+    /// Avatar in the top group.
     pub const AVATAR_SMALL: f32 = 36.0;
     /// Text on a chip.
     pub const CHIP_TEXT: f32 = 12.0;
@@ -291,9 +319,9 @@ pub mod mobile {
     }
 
     /// Padding above the first island of a scroll viewport, which starts at
-    /// the top group's upper edge: the group and the gutter under it.
+    /// the top group's upper edge: the group and the gap under it.
     pub fn content_top() -> f32 {
-        GROUP_HEIGHT + super::INSET
+        GROUP_HEIGHT + ISLAND_GAP
     }
 
     /// Padding under the last island of a scroll viewport, which runs to the
@@ -424,10 +452,23 @@ fn settings_path() -> Option<PathBuf> {
         .map(|dir| dir.join("denial/settings.json"))
 }
 
-/// Denial's settings document; Null when there is none to read.
+/// Where the running session publishes its settings in one piece, every
+/// default included: `$XDG_RUNTIME_DIR/denial/settings.json`.
+fn runtime_settings_path() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("denial/settings.json"))
+}
+
+/// Denial's settings as the running session has them. Without a session,
+/// the user's own file, which holds only what they changed; Null when there
+/// is none to read.
 fn settings() -> Value {
-    settings_path()
-        .and_then(|path| std::fs::read(path).ok())
+    [runtime_settings_path(), settings_path()]
+        .into_iter()
+        .flatten()
+        .find_map(|path| std::fs::read(path).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or(Value::Null)
 }
@@ -555,13 +596,16 @@ impl Look {
         self.interface_radius.max(MIN_RADIUS)
     }
 
-    /// The window backing: the glass tint at window opacity, or opaque canvas
-    /// at 1.0. Color and alpha.
+    /// The window backing: the glass tint at window opacity, never below
+    /// the ground floor, or opaque canvas at 1.0. Color and alpha.
     pub fn backing(&self) -> (u32, f32) {
         if self.window_alpha >= 1.0 {
             (self.palette.canvas, 1.0)
         } else {
-            (self.palette.glass, self.window_alpha)
+            (
+                self.palette.glass,
+                self.window_alpha.max(self.palette.ground_floor),
+            )
         }
     }
 
@@ -571,12 +615,16 @@ impl Look {
         self.panel_alpha.max(self.palette.group_floor)
     }
 
-    /// An island's fill, color and alpha: the glass tint at app-panel
+    /// An island's fill, color and alpha: a lit pane where the palette lifts
+    /// islands (the dark appearance), otherwise the glass tint at app-panel
     /// opacity, deep enough that window and island together reach the island
     /// floor; opaque raised in an opaque window.
     pub fn island_fill(&self) -> (u32, f32) {
         if self.window_alpha >= 1.0 {
             return (self.palette.raised, 1.0);
+        }
+        if self.palette.pane_lift > 0.0 {
+            return (self.palette.foreground, self.palette.pane_lift);
         }
         let floor = 1.0 - (1.0 - self.palette.island_floor) / (1.0 - self.window_alpha);
         (
@@ -813,6 +861,7 @@ mod tests {
                 assert!(contrast(palette.secondary, surface) >= 4.5);
             }
             assert!(contrast(palette.error, palette.raised) >= 4.5);
+            assert!(contrast(palette.success, palette.raised) >= 4.5);
             // Chips and groups at their floors over black and white frost.
             // The worst case is dark glass over white frost: chips 3.5:1,
             // groups 1.9:1. The floors were chosen on real wallpapers, whose
@@ -865,17 +914,18 @@ mod tests {
             }))
         };
         let shared = look(serde_json::json!({ "opacity": 0.19 }));
-        assert_eq!(shared.backing(), (palette::DARK.glass, 0.19));
+        assert_eq!(shared.backing(), (palette::DARK.glass, palette::DARK.ground_floor));
         assert_eq!(shared.panel_alpha, 0.19);
         let own = look(serde_json::json!({ "opacity": 0.19, "windowOpacity": 0.6 }));
-        assert_eq!(own.backing(), (palette::DARK.glass, 0.6));
-        assert_eq!(look(serde_json::json!({})).backing().1, GLASS_OPACITY);
+        assert_eq!(own.backing(), (palette::DARK.glass, palette::DARK.ground_floor));
+        let deep = look(serde_json::json!({ "windowOpacity": 0.9 }));
+        assert_eq!(deep.backing(), (palette::DARK.glass, 0.9));
 
         // Omitting transparencyMode defaults to glass, matching the shell.
         let omitted = Look::from_settings(&serde_json::json!({
             "appearance": { "glass": { "windowOpacity": 0.5, "appPanelOpacity": 0.4 } }
         }));
-        assert_eq!(omitted.backing(), (palette::DARK.glass, 0.5));
+        assert_eq!(omitted.window_alpha, 0.5);
         assert_eq!(omitted.panel_alpha, 0.4);
 
         let off = Look::from_settings(&serde_json::json!({
@@ -921,7 +971,8 @@ mod tests {
         assert_eq!(dark.appearance, Appearance::Dark);
         assert_eq!(light.group_alpha(), 0.50);
         assert_eq!(dark.chip_alpha(), 0.50);
-        assert_eq!(dark.backing(), (0x000000, 0.4));
+        assert_eq!(dark.backing(), (0x000000, palette::DARK.ground_floor));
+        assert_eq!(light.backing(), (0xFFFFFF, 0.4));
         for look in [light, dark] {
             assert!(contrast(look.accent_text, look.palette.canvas) >= ACCENT_TEXT_CONTRAST);
         }

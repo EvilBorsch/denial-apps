@@ -1,22 +1,50 @@
 //! Denial's mobile materials as GPUI elements: islands, glass groups and
 //! chips with the fills, edges and shadows of docs/MOBILE_APP_MATERIALS.md,
-//! the text field and the icons the apps share. The values come from
-//! `denial-look`; this crate only builds elements from them.
+//! and the text field, icons and virtual island list the apps share. The
+//! values come from `denial-look`; this crate only builds elements from
+//! them.
 
 mod icons;
 pub mod input;
+mod list;
 pub mod motion;
 
 use denial_look::{CONTROL_FILL, INSET, Look, floating, mobile, nested_radius};
 use gpui::{BoxShadow, Div, Hsla, Pixels, Styled, div, point, prelude::*, px, relative, rgba};
 
 pub use icons::{Assets, Icon, icon};
+pub use list::{Item, OVERDRAW, Segment, grid_row, grid_rows, island_list, keep_count, list_state};
 
 /// Lays the app's windows out at Denial's app size
 /// ([`denial_look::app_zoom`]) for what they are. Call it before the app
 /// opens its first window, and never `gpui::set_app_zoom` directly.
 pub fn zoom_app(surface: denial_look::Surface) {
     gpui::set_app_zoom(denial_look::app_zoom(surface));
+}
+
+/// On a phone, lays `window` out under Denial's status bar: the window
+/// reaches the screen's top, its top group sits below the bar, and what
+/// scrolls passes under both. Call it while building the window's root
+/// view, before its first frame. Returns the bar's height now, 0 where the
+/// window stays below it, and a subscription that keeps `top(view)` at
+/// the bar's height and notifies when it changes.
+pub fn under_status_bar<V: 'static>(
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<V>,
+    top: fn(&mut V) -> &mut f32,
+) -> (f32, Option<gpui::Subscription>) {
+    if !window.handle_system_insets() {
+        return (0.0, None);
+    }
+    let subscription = cx.observe_system_insets(window, move |view, window, cx| {
+        let height = f32::from(window.system_insets().top);
+        let top = top(view);
+        if *top != height {
+            *top = height;
+            cx.notify();
+        }
+    });
+    (f32::from(window.system_insets().top), Some(subscription))
 }
 
 /// `text` in the app's language, when the app translates it
@@ -100,10 +128,63 @@ pub fn island(look: &Look) -> Div {
     island_run(look).shadow(shadow(look))
 }
 
+/// A dialog or a sheet: an island on its own over the backdrop blur, as
+/// glass groups are, since the screen reads through smoke islands. It takes
+/// every touch over it, so a drag on its list never scrolls the screen
+/// under it. Put it on a [`modal_layer`].
+pub fn modal_island(look: &Look) -> Div {
+    island(look)
+        .backdrop_blur(px(floating::BACKDROP_BLUR))
+        .occlude()
+}
+
+/// A sheet that slides in from the window's bottom edge: a modal island
+/// anchored to that edge, the whole width, its top corners rounded and its
+/// edge only along the top. It runs under the gesture zone, so what it
+/// shows keeps `mobile::GESTURE_INSET` clear at its bottom. Put it on a
+/// [`modal_layer`] with its content at the bottom.
+pub fn modal_sheet(look: &Look) -> Div {
+    let sheet = div()
+        .bg(island_fill(look))
+        .rounded_t(px(look.group_radius()))
+        .shadow(shadow(look))
+        .backdrop_blur(px(floating::BACKDROP_BLUR))
+        .occlude();
+    match island_edge(look) {
+        Some(edge) => sheet.border_t(px(floating::EDGE_WIDTH)).border_color(edge),
+        None => sheet,
+    }
+}
+
+/// What a dialog or a sheet rides on: the whole window, dimmed by `dim`
+/// (`motion::DIM_ALPHA` when shown), taking every touch, so nothing under
+/// it scrolls or answers while it is up.
+pub fn modal_layer(dim: f32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .occlude()
+        .bg(color(0x000000, dim))
+}
+
+/// The fill of what stays in place while content scrolls under it, over
+/// the backdrop blur: a tab bar, a text field, its Send. The glass groups'
+/// tint, smoke whatever islands are, so a lit pane under it never turns
+/// it milky; opaque raised in an opaque window.
+pub fn bar_fill(look: &Look) -> Hsla {
+    if look.window_alpha >= 1.0 {
+        island_fill(look)
+    } else {
+        color(look.palette.glass, look.group_alpha())
+    }
+}
+
 /// A run's island over the backdrop blur, for what stays in place while
 /// content scrolls under it: a text field, its Send, a bar.
 pub fn glass_island(look: &Look) -> Div {
-    island_run(look).backdrop_blur(px(floating::BACKDROP_BLUR))
+    island_run(look)
+        .bg(bar_fill(look))
+        .backdrop_blur(px(floating::BACKDROP_BLUR))
 }
 
 /// A glass group for navigation and commands that stay in place: the glass

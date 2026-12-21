@@ -29,6 +29,8 @@ profile changes.
 | [`camera`](apps/camera) | Camera app: our own raw pipeline, burst photos, front and back cameras |
 | [`settings`](apps/settings) | Denial's Settings and Welcome, on the desktop and the phones; Denial builds and packages it |
 | [`polkit`](apps/polkit) | Denial's Polkit agent, its password and PIN dialog, and denial-portal's Access dialog; Denial builds and packages it |
+| [`packages`](apps/packages) | Denial's package manager: search, install, update and remove the repositories' packages, apps named and drawn from AppStream |
+| [`packages-service`](apps/packages-service) | `denial-packages`: pacman's repositories for Packages over D-Bus (search, plans, Polkit-gated changes) and the notifier for Denial's updates |
 | [`sensors`](apps/sensors) | What the phone's sensors read, from Phonewave's steinerd: orientation, compass, level, gyroscope, ambient light, proximity |
 
 ## Libraries
@@ -37,7 +39,8 @@ profile changes.
 |---|---|
 | [`denial-contacts`](libraries/denial-contacts) | The contacts folder of vCard files, number matching as dmail does, inotify following |
 | [`denial-look`](libraries/denial-look) | Denial's application look: dark and light palettes, floors, radii, motion timings, curves and springs, mobile layout tokens, live settings |
-| [`denial-look-gpui`](libraries/denial-look-gpui) | The mobile materials as GPUI elements: island, glass group, chip, the text field, shared icons, and `motion` |
+| [`denial-packages`](libraries/denial-packages) | What `denial-packages` says over D-Bus and its client proxy, for Packages and the notifier |
+| [`denial-look-gpui`](libraries/denial-look-gpui) | The mobile materials as GPUI elements: island, glass group, chip, the text field, shared icons, `motion`, and `island_list`, the virtual list every screen scrolls with |
 
 ### Motion
 
@@ -80,9 +83,9 @@ Each app's launcher icon, `apps/<name>/org.denialwm.<Name>.png`, comes from
 the [Yaru](https://github.com/ubuntu/yaru) icon theme (commit `7f18973e`),
 whose icons are under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They retain
-that license. Calls, Camera, Messages, Settings and
-Sensors are Yaru's `calls-app`, `camera-app`, `messaging-app`, `settings-app`
-and `system-monitor-app` from `icons/src/fullcolor/default/apps/`. Each is the 256-unit drawing of its
+that license. Calls, Camera, Messages, Packages, Settings
+and Sensors are Yaru's `calls-app`, `camera-app`, `messaging-app`,
+`packages-app`, `settings-app` and `system-monitor-app` from `icons/src/fullcolor/default/apps/`. Each is the 256-unit drawing of its
 source sheet, with the viewBox cropped to the drawing so it fills its square
 as Android's icons do, rendered at 512 px with `rsvg-convert`. Messages and
 Calls are recolored: every hex color with HSL saturation of at least 0.25
@@ -103,3 +106,10 @@ retain their licenses and attribution notices. The Yaru icons are
 text input includes code adapted from Zed's GPUI example under
 [Apache 2.0](LICENSES/Apache-2.0.txt), with attribution in
 [libraries/denial-look-gpui/src/input.rs](libraries/denial-look-gpui/src/input.rs).
+
+## Trademarks
+
+Denial™ and the Denial logo are trademarks of Doctor Logix. The GPL covers
+the source code, not the name, the logo or the wordmark that Settings shows.
+The [Denial trademark policy](https://github.com/denialwm/denial/blob/main/TRADEMARKS.md)
+explains how to use them; a modified build should carry its own branding.

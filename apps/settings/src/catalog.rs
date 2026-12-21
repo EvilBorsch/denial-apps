@@ -120,6 +120,11 @@ pub enum Source {
     /// A number in Denial's document, from the first to the second, on a
     /// slider.
     Range(&'static str, f32, f32),
+    /// A speed on a slider, kept in Denial's document as how long things
+    /// take against their tuned time, from the first (fastest) to the second
+    /// (slowest). The slider goes from slowest to fastest evenly in ratio, so
+    /// the tuned speed is in its middle.
+    Speed(&'static str, f32, f32),
     /// The media volume, through Denial.
     Volume,
     /// The modem call playback level, through Phonewave's callaudio.
@@ -140,6 +145,8 @@ impl Source {
 pub enum SliderUnit {
     Percent,
     Pixels,
+    /// Pixels kept as a whole number.
+    WholePixels,
     Degrees,
     Decimal,
     Multiplier,
@@ -289,12 +296,26 @@ pub const LOCK_DELAYS: [(&str, u32); 6] = [
 const FOLLOW_KEYBOARD_DETAIL: &str = "Attaching a keyboard switches to Desktop view, detaching it to Mobile view. The Desktop view tile switches by hand until the next attach or detach.";
 
 const ANCHOR_LABELS: &[&str] = &[
-    "Top left", "Top centre", "Top right", "Centre left", "Centre", "Centre right",
-    "Bottom left", "Bottom centre", "Bottom right",
+    "Top left",
+    "Top centre",
+    "Top right",
+    "Centre left",
+    "Centre",
+    "Centre right",
+    "Bottom left",
+    "Bottom centre",
+    "Bottom right",
 ];
 const ANCHOR_VALUES: &[&str] = &[
-    "topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight",
-    "bottomLeft", "bottomCenter", "bottomRight",
+    "topLeft",
+    "topCenter",
+    "topRight",
+    "centerLeft",
+    "center",
+    "centerRight",
+    "bottomLeft",
+    "bottomCenter",
+    "bottomRight",
 ];
 const EDGE_ANCHORS: &[usize] = &[0, 1, 2, 3, 5, 6, 7, 8];
 
@@ -457,6 +478,11 @@ pub static GROUPS: &[Group] = &[
                 icon: Icon::Copy,
                 summary: "Launcher, dashboard, notifications, HUD",
                 content: Content::Settings(&[
+                    section("Screen edges", &[
+                        item("overlays.overFullscreen", "Open over full-screen apps", Kind::Toggle(true))
+                            .detail("Off, the launcher and dashboard edges rest while an app is full screen on their screen. Shortcuts still open them")
+                            .denial("overlays.openOverFullscreen"),
+                    ]),
                     section("Launcher", &[
                         item("overlays.launcherAnchor", "Anchor", Kind::Choice(ANCHOR_LABELS, 4))
                             .from(Source::Words("overlays.launcher.anchor", ANCHOR_VALUES)),
@@ -581,7 +607,7 @@ pub static GROUPS: &[Group] = &[
                 id: "notifications",
                 title: "Notifications",
                 icon: Icon::Bell,
-                summary: "Do not disturb, lock screen",
+                summary: "Do not disturb, lock screen, UnifiedPush",
                 content: Content::Settings(&[
                     lead(&[
                         item("notifications.dnd", "Do not disturb", Kind::Toggle(false))
@@ -604,6 +630,38 @@ pub static GROUPS: &[Group] = &[
                             item("notifications.wake", "Wake the screen", Kind::Toggle(false))
                                 .detail("When a notification arrives")
                                 .denial("notifications.wakeScreen"),
+                        ],
+                    ),
+                    section(
+                        "UnifiedPush",
+                        &[
+                            item(
+                                "notifications.pushEnabled",
+                                "Push notifications",
+                                Kind::Toggle(true),
+                            )
+                            .detail("Background notifications over one shared connection")
+                            .from(Source::Own),
+                            item(
+                                "notifications.pushBackend",
+                                "Push provider",
+                                Kind::Choice(&["Mozilla Autopush", "ntfy"], 0),
+                            )
+                            .from(Source::Own)
+                            .only("notifications.pushEnabled", &[1]),
+                            item("notifications.pushServer", "Server URL", Kind::Opens)
+                                .detail("Public ntfy.sh or a self-hosted ntfy server")
+                                .from(Source::Own)
+                                .only("notifications.pushBackend", &[1]),
+                            item("notifications.pushAuth", "Access token", Kind::Opens)
+                                .detail("Optional Bearer token or user:password")
+                                .from(Source::Own)
+                                .only("notifications.pushBackend", &[1]),
+                            item("notifications.pushApps", "Registered apps", Kind::Opens)
+                                .from(Source::Own)
+                                .only("notifications.pushEnabled", &[1]),
+                            item("notifications.pushStatus", "Status", Kind::Info(""))
+                                .from(Source::Own),
                         ],
                     ),
                     section(
@@ -942,6 +1000,13 @@ pub static GROUPS: &[Group] = &[
                             )
                             .denial("appearance.focusedWindowBorderEnabled")
                             .only("style.windowFrame", &[1]),
+                            measured(
+                                "style.focusBorderWidth", "Focused-window border width",
+                                "appearance.focusedWindowBorderWidth",
+                                1.0, 1.0, 8.0, SliderUnit::WholePixels,
+                            )
+                            .detail("Drawn outside the window, so it never covers what is in it")
+                            .only("style.focusBorder", &[1]),
                             item("style.allowTransparency", "Allow transparent windows", Kind::Action(""))
                                 .from(Source::Own),
                             measured(
@@ -976,10 +1041,8 @@ pub static GROUPS: &[Group] = &[
                     section(
                         "Motion",
                         &[
-                            measured(
-                                "style.animationDuration", "Animation duration", "animations.durationScale",
-                                1.0, 0.5, 2.0, SliderUnit::Percent,
-                            ),
+                            item("style.animationSpeed", "Animation speed", Kind::Slider(0.5))
+                                .from(Source::Speed("animations.durationScale", 0.5, 2.0)),
                             measured(
                                 "style.panelTravel", "Desktop panel travel", "animations.panelTravel",
                                 32.0, 0.0, 96.0, SliderUnit::Pixels,
@@ -1134,6 +1197,23 @@ pub static GROUPS: &[Group] = &[
                 summary: "Keyboard shortcut access",
                 content: Content::Permissions,
             },
+            // The apps' remote-control answers follow the switch.
+            Page {
+                id: "remote-control",
+                title: "Remote control",
+                icon: Icon::Mouse,
+                summary: "Automation, apps that may control the desktop",
+                content: Content::Settings(&[section(
+                    "Automation",
+                    &[item(
+                        "remote-control.automation",
+                        "Automation protocols",
+                        Kind::Toggle(false),
+                    )
+                    .detail("Programs such as wlrctl and wtype can move the pointer and type without asking. Sandboxed apps never can.")
+                    .denial("automation.protocols")],
+                )]),
+            },
             Page {
                 id: "apps",
                 title: "Apps",
@@ -1228,6 +1308,9 @@ pub static GROUPS: &[Group] = &[
                             )
                             .detail("On a phone, the app fits above the keyboard instead of under it")
                             .denial("osk.resizeApps"),
+                            item("language.split", "Split keyboard", Kind::Toggle(true))
+                                .detail("On a wide screen, the keys part in two halves, one under each thumb")
+                                .denial("osk.split"),
                             item("language.height", "Keyboard height", Kind::Slider(0.5)).fixed(),
                         ],
                     ),
@@ -1522,11 +1605,48 @@ pub static DISPLAY_SETTINGS: &[Section] = &[
 ];
 
 pub static INPUT_DECK_CONTROLS: &[Section] = &[lead(&[
-    measured("displays.deck-keyboard", "Keyboard height", "inputDeck.keyboardHeight", 0.48, 0.30, 0.65, SliderUnit::Percent),
-    measured("displays.deck-width", "Touchpad width", "inputDeck.touchpadWidth", 0.62, 0.35, 1.0, SliderUnit::Percent),
-    measured("displays.deck-height", "Touchpad height", "inputDeck.touchpadHeight", 1.0, 0.35, 1.0, SliderUnit::Percent),
-    measured("displays.deck-speed", "Pointer speed", "inputDeck.pointerSpeed", 1.5, 0.25, 4.0, SliderUnit::Multiplier),
-    item("displays.deck-scroll", "Natural scrolling", Kind::Toggle(true)).denial("inputDeck.naturalScroll"),
+    measured(
+        "displays.deck-keyboard",
+        "Keyboard height",
+        "inputDeck.keyboardHeight",
+        0.48,
+        0.30,
+        0.65,
+        SliderUnit::Percent,
+    ),
+    measured(
+        "displays.deck-width",
+        "Touchpad width",
+        "inputDeck.touchpadWidth",
+        0.62,
+        0.35,
+        1.0,
+        SliderUnit::Percent,
+    ),
+    measured(
+        "displays.deck-height",
+        "Touchpad height",
+        "inputDeck.touchpadHeight",
+        1.0,
+        0.35,
+        1.0,
+        SliderUnit::Percent,
+    ),
+    measured(
+        "displays.deck-speed",
+        "Pointer speed",
+        "inputDeck.pointerSpeed",
+        1.5,
+        0.25,
+        4.0,
+        SliderUnit::Multiplier,
+    ),
+    item(
+        "displays.deck-scroll",
+        "Natural scrolling",
+        Kind::Toggle(true),
+    )
+    .denial("inputDeck.naturalScroll"),
     item("displays.deck-cpu", "Show CPU chart", Kind::Toggle(false)).denial("inputDeck.showCpu"),
     item("displays.deck-gpu", "Show GPU charts", Kind::Toggle(false)).denial("inputDeck.showGpu"),
 ])];
