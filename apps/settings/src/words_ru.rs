@@ -944,7 +944,6 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Не удалось изменить местоположение по Wi-Fi",
     ),
     // Keyboard layout picker and suggestion languages (v0.7.0).
-    ("Keyboard layout", "Раскладка клавиатуры"),
     ("Search layouts", "Поиск раскладок"),
     (
         "Could not change the keyboard layout: {why}",
@@ -1186,7 +1185,6 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Brightness, appearance, timeout, always-on display", "Яркость, оформление, тайм-аут, Always-On Display"),
     ("Always-on display", "Экран всегда включён"),
     ("Show the clock while locked", "Показывать часы на экране блокировки"),
-    ("The time and date stay on the dark screen. Over a moving wallpaper they stay on black", "Время и дата остаются на тёмном экране. Поверх живых обоев они отображаются на чёрном фоне"),
     ("Show the fingerprint sensor", "Показывать сканер отпечатков"),
     ("Only the sensor's ring stays on the dark screen, so you know where to touch", "На тёмном экране остаётся только кольцо сканера, чтобы было видно, куда приложить палец"),
     ("Pause live wallpaper under apps", "Приостанавливать живые обои под приложениями"),
@@ -1208,7 +1206,6 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Open over full-screen apps", "Открывать поверх полноэкранных приложений"),
     ("Off, the launcher and dashboard edges rest while an app is full screen on their screen. Shortcuts still open them", "Если выключено, края экрана для меню приложений и панели не срабатывают поверх полноэкранного приложения. Сочетания клавиш продолжат работать"),
     ("Press the shortcut", "Нажмите сочетание клавиш"),
-    ("Press the keys together, or Super alone. Escape cancels.", "Нажмите клавиши вместе или только Super. Escape — отмена."),
     ("Type instead", "Ввести вручную"),
     ("Invalid shortcut", "Некорректное сочетание"),
     ("Shortcut already assigned: {shortcut}", "Сочетание уже занято: {shortcut}"),

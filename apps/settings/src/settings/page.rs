@@ -48,7 +48,9 @@ impl Settings {
         let mut parts = Vec::new();
         for group in sections.chunk_by(|a, b| a.disclosure == b.disclosure) {
             let visible = group.iter().filter(|section| {
-                section.pending.is_some() || section.items.iter().any(|item| self.applies(item))
+                section.screen.is_none()
+                    && (section.pending.is_some()
+                        || section.items.iter().any(|item| self.applies(item)))
             });
             let disclosure = group[0].disclosure;
             if let Some(title) = disclosure {
@@ -56,10 +58,14 @@ impl Settings {
                     continue;
                 }
                 let expanded = self.expanded_sections.contains(title);
-                let chevron = self.chevron().when(expanded, |icon| {
-                    icon.with_transformation(Transformation::rotate(gpui::Radians(
-                        std::f32::consts::FRAC_PI_2,
-                    )))
+                let chevron_ink = solid(self.look.palette.secondary);
+                let chevron = self.eased((title, 1usize), expanded, move |t| {
+                    div().flex().items_center().justify_center().child(
+                        icon(Icon::Chevron, px(super::parts::ICON), chevron_ink)
+                            .with_transformation(Transformation::rotate(gpui::Radians(
+                                std::f32::consts::FRAC_PI_2 * t,
+                            ))),
+                    )
                 });
                 let header = self
                     .row(title, None, title, None, (true, !expanded))
@@ -241,7 +247,7 @@ impl Settings {
                         .child(say(shown)),
                 ),
             )
-            .child(self.slider(key, level, live && self.dialog.is_none(), cx, slide))
+            .child(self.slider(key, level, live && !self.dialog.is_open(), cx, slide))
     }
 
     /// A row with a few short options side by side under its title. `pick`
