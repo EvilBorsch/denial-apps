@@ -2071,6 +2071,7 @@ pub static CHINESE: &[(&str, &str)] = &[
     ("Messages and notifications", "短信和通知"),
     ("Alarm volume", "闹钟音量"),
     ("Alarms and timers", "闹钟和计时器"),
+    ("Default", "默认"),
     ("Default ({tone})", "默认（{tone}）"),
     ("Default (no sound)", "默认（无声音）"),
     ("Denial's tones", "Denial 的提示音"),
