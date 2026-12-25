@@ -47,7 +47,7 @@ pub const ZONES: [(&str, &str); 31] = [
     ("Auckland", "Pacific/Auckland"),
 ];
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     /// As the tz database names it: "Europe/Rome".
     pub zone: String,

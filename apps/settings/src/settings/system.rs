@@ -26,7 +26,8 @@ pub(super) const APP_ICON: f32 = 36.0;
 
 impl Settings {
     /// Reads the clock every second while Date and time or the time zones
-    /// show: the rows say the time, and the network may change it.
+    /// show: the rows say the time, and the network may change it. They are
+    /// drawn again only when a minute has passed or something changed.
     pub(super) fn follow_clock(&mut self, cx: &mut Context<Self>) {
         if !self.screen.is_page("time") && self.screen != Screen::Zones {
             self.reading_clock = None;
@@ -36,14 +37,19 @@ impl Settings {
             return;
         }
         self.reading_clock = Some(cx.spawn(async move |this, cx| {
+            let mut shown = None;
             loop {
                 let state = clock::read().await;
                 let weather = crate::weather::read().await;
+                let minute = Some(clock::now().tm_min);
                 let taken = this.update(cx, |view, cx| {
-                    view.clock = state;
-                    view.weather = weather;
-                    cx.notify();
+                    if view.clock != state || view.weather != weather || shown != minute {
+                        view.clock = state;
+                        view.weather = weather;
+                        cx.notify();
+                    }
                 });
+                shown = minute;
                 if taken.is_err() {
                     return;
                 }

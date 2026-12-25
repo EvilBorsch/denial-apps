@@ -18,7 +18,7 @@ const RETRY: Duration = Duration::from_secs(2);
 /// How long a new refresh rate waits to be kept before Denial undoes it.
 pub const KEEP: Duration = Duration::from_secs(15);
 
-#[derive(serde::Deserialize)]
+#[derive(PartialEq, serde::Deserialize)]
 pub struct AudioStream {
     pub id: u32,
     pub name: String,
@@ -86,7 +86,7 @@ pub struct KeyboardSnapshot {
     pub settings: KeyboardSettings,
 }
 
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub struct PointerSettings {
     pub revision: u64,
     pub has_mouse: bool,
@@ -246,7 +246,7 @@ pub struct OutputConfiguration {
 }
 
 /// The phone's panel.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Output {
     pub monitor_id: i64,
     pub name: String,

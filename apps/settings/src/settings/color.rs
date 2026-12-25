@@ -120,15 +120,21 @@ impl Settings {
                 let outputs = link.color_outputs().await;
                 let target = target.take();
                 let alive = this.update(cx, |view, cx| {
+                    let mut changed = target.is_some();
                     match target {
                         Some(Ok(target)) => view.color.target = Some(target),
                         Some(Err(_)) => view.color.failed = true,
                         None => {}
                     }
-                    if let Ok(outputs) = outputs {
+                    if let Ok(outputs) = outputs
+                        && view.color.outputs != outputs
+                    {
                         view.color.outputs = outputs;
+                        changed = true;
                     }
-                    cx.notify();
+                    if changed {
+                        cx.notify();
+                    }
                 });
                 if alive.is_err() {
                     return;

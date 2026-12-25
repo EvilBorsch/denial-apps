@@ -850,17 +850,22 @@ impl Settings {
                 };
                 let (volume, streams) =
                     futures_lite::future::zip(link.volume(), link.audio_streams()).await;
+                let (volume, streams) = (volume.ok(), streams.ok());
                 let taken = this.update(cx, |view, cx| {
                     if view.denial.audio_stream_revision == revision
                         && view.denial.audio_stream_writes == 0
                         && view.sliding.is_none()
+                        && view.denial.audio_streams != streams
                     {
-                        view.denial.audio_streams = streams.ok();
+                        view.denial.audio_streams = streams;
                         cx.notify();
                     }
                     // The finger's level stands until it lets go.
-                    if view.sliding != Some(MEDIA.into()) && !view.denial.volume_sending {
-                        view.denial.volume = volume.ok();
+                    if view.sliding != Some(MEDIA.into())
+                        && !view.denial.volume_sending
+                        && view.denial.volume != volume
+                    {
+                        view.denial.volume = volume;
                         cx.notify();
                     }
                 });

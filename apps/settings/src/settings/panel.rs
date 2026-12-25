@@ -176,12 +176,17 @@ impl Settings {
     ) {
         let display = &mut self.denial;
         let (output, level) = panel.unzip();
-        display.output = output;
         // The finger's level stands until it lets go.
-        if self.sliding != Some(BRIGHTNESS.into()) {
-            display.brightness = level.flatten();
+        let level = if self.sliding == Some(BRIGHTNESS.into()) {
+            display.brightness
+        } else {
+            level.flatten()
+        };
+        if display.output != output || display.brightness != level {
+            display.output = output;
+            display.brightness = level;
+            cx.notify();
         }
-        cx.notify();
     }
 
     /// Moves the slider to `level` at once; the panel follows, one request at
