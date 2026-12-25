@@ -176,12 +176,17 @@ impl Settings {
     ) {
         let display = &mut self.denial;
         let (output, level) = panel.unzip();
-        display.output = output;
         // The finger's level stands until it lets go.
-        if self.sliding != Some(BRIGHTNESS.into()) {
-            display.brightness = level.flatten();
+        let level = if self.sliding == Some(BRIGHTNESS.into()) {
+            display.brightness
+        } else {
+            level.flatten()
+        };
+        if display.output != output || display.brightness != level {
+            display.output = output;
+            display.brightness = level;
+            cx.notify();
         }
-        cx.notify();
     }
 
     /// Moves the slider to `level` at once; the panel follows, one request at
@@ -305,9 +310,9 @@ impl Settings {
             cx.background_executor().timer(denial::KEEP).await;
             // Denial has gone back on its own; the question is moot.
             let _ = this.update(cx, |view, cx| {
-                if matches!(view.dialog, Some((Dialog::Keep { token: asked, .. }, _)) if asked == token)
+                if matches!(view.dialog.active(), Some(Dialog::Keep { token: asked, .. }) if *asked == token)
                 {
-                    view.dialog = None;
+                    view.close_dialog();
                     view.reread_panel(cx);
                     view.reread_monitor(cx);
                 }
@@ -324,7 +329,7 @@ impl Settings {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.dialog = None;
+        self.close_dialog();
         window.focus(&self.focus_handle, cx);
         cx.notify();
         let link = self.denial.link.clone();

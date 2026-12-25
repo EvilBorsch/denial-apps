@@ -93,8 +93,14 @@ impl Settings {
                 let state = &mut view.call_volume;
                 state.reading = false;
                 if state.revision == revision && view.sliding != Some("sound.call".into()) {
+                    let levels = |volume: &Option<Volume>| {
+                        volume.as_ref().map(|volume| (volume.step, volume.max))
+                    };
+                    let changed = levels(&state.volume) != levels(&volume);
                     state.volume = volume;
-                    cx.notify();
+                    if changed {
+                        cx.notify();
+                    }
                 }
             });
         })

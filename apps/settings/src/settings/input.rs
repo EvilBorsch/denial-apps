@@ -23,7 +23,7 @@ pub(super) struct Input {
     active: Option<String>,
     pointer: Option<PointerSettings>,
     reading: Option<Task<()>>,
-    busy: bool,
+    pub(super) busy: bool,
 }
 
 impl Input {
@@ -131,27 +131,34 @@ impl Settings {
                     if view.input.busy || view.sliding.is_some() {
                         return;
                     }
+                    let mut changed = false;
                     if let Ok(keyboard) = keyboard {
                         match view.input.keyboard.as_mut() {
-                            None => view.input.take_keyboard(keyboard, cx),
+                            None => {
+                                view.input.take_keyboard(keyboard, cx);
+                                changed = true;
+                            }
                             Some(previous) => {
                                 if keyboard.settings == previous.settings {
                                     previous.revision = previous.revision.max(keyboard.revision);
                                 }
-                                view.input.active = active_layout(&keyboard);
+                                let active = active_layout(&keyboard);
+                                changed = view.input.active != active;
+                                view.input.active = active;
                             }
                         }
                     }
                     if let Ok(pointer) = pointer
-                        && view
-                            .input
-                            .pointer
-                            .as_ref()
-                            .is_none_or(|current| pointer.revision >= current.revision)
+                        && view.input.pointer.as_ref().is_none_or(|current| {
+                            pointer.revision >= current.revision && pointer != *current
+                        })
                     {
                         view.input.pointer = Some(pointer);
+                        changed = true;
                     }
-                    cx.notify();
+                    if changed {
+                        cx.notify();
+                    }
                 });
                 if taken.is_err() {
                     return;
