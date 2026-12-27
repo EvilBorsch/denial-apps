@@ -1190,6 +1190,8 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Its AppImage and its entry go to the trash, where you can restore them.", "Файл AppImage и его ярлык будут перемещены в корзину, откуда их можно восстановить."),
     ("Split keyboard", "Раздельная клавиатура"),
     ("On a wide screen, the keys part in two halves, one under each thumb", "На широком экране клавиши разделяются на две половины под большие пальцы"),
+    ("Number pad", "Цифровой блок"),
+    ("On a wide split keyboard, digits stand between the halves", "На широкой раздельной клавиатуре цифры стоят между половинами"),
     ("Sign in to the network", "Войти в сеть"),
     ("Opens its sign-in page in the browser", "Откроет страницу входа в браузере"),
     ("Remote control", "Удалённое управление"),

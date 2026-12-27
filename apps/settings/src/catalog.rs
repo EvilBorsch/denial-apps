@@ -1401,6 +1401,9 @@ pub static GROUPS: &[Group] = &[
                             item("language.split", "Split keyboard", Kind::Toggle(true))
                                 .detail("On a wide screen, the keys part in two halves, one under each thumb")
                                 .denial("osk.split"),
+                            item("language.numberpad", "Number pad", Kind::Toggle(true))
+                                .detail("On a wide split keyboard, digits stand between the halves")
+                                .denial("osk.numberPad"),
                             measured(
                                 "language.height",
                                 "Keyboard height",

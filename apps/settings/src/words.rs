@@ -752,6 +752,11 @@ pub static CHINESE: &[(&str, &str)] = &[
         "On a wide screen, the keys part in two halves, one under each thumb",
         "宽屏上按键分成左右两半，各在一个拇指下",
     ),
+    ("Number pad", "数字键盘"),
+    (
+        "On a wide split keyboard, digits stand between the halves",
+        "较宽的分体键盘会在两半之间显示数字键",
+    ),
     ("Keyboard height", "键盘高度"),
     (
         "Could not change the system's language: {why}",
