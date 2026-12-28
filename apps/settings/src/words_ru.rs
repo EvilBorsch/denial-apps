@@ -1806,6 +1806,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Search countries", "Поиск стран"),
     ("No reader", "Нет сканера"),
     ("No fingers", "Нет отпечатков"),
+    ("No face", "Не настроено"),
     ("1 finger", "1 отпечаток"),
     ("{count} fingers", "Отпечатков: {count}"),
     (
