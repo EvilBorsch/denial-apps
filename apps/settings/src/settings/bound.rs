@@ -279,7 +279,7 @@ impl Settings {
             return if crate::face::enrolled() {
                 "Set up".into()
             } else {
-                "Not set up".into()
+                "No face".into()
             };
         }
         if item.key == "style.font" {
