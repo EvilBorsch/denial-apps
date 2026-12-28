@@ -178,6 +178,11 @@ impl Settings {
         {
             return false;
         }
+        if item.key == "security.face" && !crate::face::present()
+            || item.key == "security.faceUnlock" && !crate::face::enrolled()
+        {
+            return false;
+        }
         if item.key == "display.autoBrightness" && !crate::light_sensor::present() {
             return false;
         }
@@ -268,6 +273,13 @@ impl Settings {
                 Some(0) => "No fingers".into(),
                 Some(1) => "1 finger".into(),
                 Some(fingers) => fill("{count} fingers", &[("count", &fingers.to_string())]).into(),
+            };
+        }
+        if item.key == "security.face" {
+            return if crate::face::enrolled() {
+                "Set up".into()
+            } else {
+                "Not set up".into()
             };
         }
         if item.key == "style.font" {
