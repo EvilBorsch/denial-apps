@@ -15,6 +15,8 @@ use serde_json::{Value, json};
 
 pub const DEFAULT_REPO_URL: &str = "https://github.com/EvilBorsch/t3code.git";
 pub const DEFAULT_BRANCH: &str = "main";
+/// Распознаватель речи оболочки, пакет sber-whisper-asr.
+const SPEECH_RECOGNIZER: &str = "/usr/bin/sber-whisper-asr";
 const DEFAULT_PORT: u16 = 3773;
 const PACKAGED_SHELL_DIR: &str = "/opt/T3 Code (Beta)";
 const PACKAGED_SHELL_BIN: &str = "/opt/T3 Code (Beta)/t3code";
@@ -71,7 +73,7 @@ pub struct Status {
     pub running_version: Option<String>,
     pub active_version: Option<String>,
     pub restart_needed: bool,
-    pub gigaam_installed: bool,
+    pub speech_installed: bool,
     pub providers: Vec<ProviderInfo>,
 }
 
@@ -149,7 +151,6 @@ pub fn probe(override_dir: Option<&str>) -> Status {
             }
             _ => false,
         };
-    let gigaam_installed = has_gigaam_model(&state_dir);
     let providers = read_providers(&state_dir);
 
     Status {
@@ -161,7 +162,7 @@ pub fn probe(override_dir: Option<&str>) -> Status {
         running_version: server_running.then_some(running_version).flatten(),
         active_version,
         restart_needed,
-        gigaam_installed,
+        speech_installed: Path::new(SPEECH_RECOGNIZER).exists(),
         providers,
     }
 }
@@ -189,18 +190,6 @@ fn read_server_runtime(state_dir: &Path) -> (Option<u16>, Option<String>) {
         }
     }
     (None, None)
-}
-
-fn has_gigaam_model(state_dir: &Path) -> bool {
-    let models_dir = state_dir.join("userdata/speech/models");
-    let Ok(entries) = fs::read_dir(&models_dir) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        let name = entry.file_name();
-        let lower = name.to_string_lossy().to_lowercase();
-        lower.contains("gigaam") && lower.ends_with(".gguf") && entry.path().is_file()
-    })
 }
 
 /// Читает версию, коммит и `shellAbiHash` из заголовка Electron `app.asar`.

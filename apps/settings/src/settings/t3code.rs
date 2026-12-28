@@ -345,10 +345,10 @@ impl Settings {
 
         // 4. Voice & Workspace summary island.
         parts.push(self.chip_row("Голос и рабочий каталог"));
-        let voice_detail: SharedString = if status.gigaam_installed {
-            "GigaAM v3 (русский) загружена и готова".into()
+        let voice_detail: SharedString = if status.speech_installed {
+            "GigaAM v4, без интернета: для клавиатуры и громкости".into()
         } else {
-            "Модель GigaAM ещё не скачана (скачается через T3 Code → Голос)".into()
+            "Не установлен пакет sber-whisper-asr".into()
         };
         parts.push(
             island(&self.look)
