@@ -1196,6 +1196,16 @@ pub static GROUPS: &[Group] = &[
                             item("security.fingerprint", "Fingerprint", Kind::Opens)
                                 .icon(Icon::Fingerprint)
                                 .from(Source::Own),
+                            item("security.face", "Face", Kind::Opens)
+                                .icon(Icon::Person)
+                                .from(Source::Own),
+                            item(
+                                "security.faceUnlock",
+                                "Unlock with your face",
+                                Kind::Toggle(true),
+                            )
+                            .detail("The camera looks for you when the screen comes on")
+                            .denial("lockScreen.faceUnlock"),
                             item(
                                 "security.after",
                                 "Lock after the screen goes off",
