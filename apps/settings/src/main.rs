@@ -12,6 +12,7 @@ mod denial;
 mod developer;
 mod diagnostics;
 mod droidloom;
+mod face;
 mod fingerprint;
 mod flow;
 mod glibc;

@@ -418,6 +418,12 @@ impl Settings {
                 self.open(Screen::SuggestionLanguages, window, cx);
             }
             "style.lockLayout" => self.edit_lock_screen(cx),
+            "security.face" => {
+                if let Err(error) = crate::face::open_setup() {
+                    log::warn!("face unlock setup: {error}");
+                    self.note(tr("Face unlock setup did not start"), cx);
+                }
+            }
             _ => {}
         }
     }

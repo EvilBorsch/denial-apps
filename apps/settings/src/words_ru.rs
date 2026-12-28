@@ -278,6 +278,17 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ),
     // Security.
     ("Fingerprint", "Отпечаток пальца"),
+    ("Face", "Лицо"),
+    ("Set up", "Настроено"),
+    ("Unlock with your face", "Разблокировать по лицу"),
+    (
+        "The camera looks for you when the screen comes on",
+        "Камера ищет ваше лицо, когда включается экран",
+    ),
+    (
+        "Face unlock setup did not start",
+        "Не удалось открыть настройку разблокировки по лицу",
+    ),
     ("Reading…", "Чтение…"),
     ("Not set", "Не задано"),
     (
