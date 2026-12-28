@@ -409,6 +409,7 @@ pub fn prediction_language_name(code: &str) -> &str {
         "nb" | "no" => "Norsk",
         "pl" => "Polski",
         "ro" => "Română",
+        "ru" => "Русский",
         "sk" => "Slovenčina",
         "sl" => "Slovenščina",
         "sv" => "Svenska",
