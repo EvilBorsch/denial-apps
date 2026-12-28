@@ -537,6 +537,7 @@ pub static CHINESE: &[(&str, &str)] = &[
     ("On", "开启"),
     ("No reader", "没有指纹传感器"),
     ("No fingers", "没有指纹"),
+    ("No face", "没有面容"),
     ("1 finger", "1 个指纹"),
     ("{count} fingers", "{count} 个指纹"),
     ("The lock screen asks for the PIN", "锁屏将要求输入 PIN 码"),
