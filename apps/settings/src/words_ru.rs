@@ -376,6 +376,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Could not start Android: {why}",
         "Не удалось запустить Android: {why}",
     ),
+    (
+        "Droidloom's setup did not finish",
+        "Настройка Droidloom не завершена",
+    ),
     ("Android said: {why}", "Ответ Android: {why}"),
     (
         "Android is not set up yet. Start sets it up; it asks for your password once.",

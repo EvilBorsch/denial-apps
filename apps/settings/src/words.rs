@@ -788,6 +788,7 @@ pub static CHINESE: &[(&str, &str)] = &[
     ("Could not open {name}: {why}", "无法打开{name}：{why}"),
     ("Could not restart Android: {why}", "无法重启安卓：{why}"),
     ("Could not start Android: {why}", "无法启动安卓：{why}"),
+    ("Droidloom's setup did not finish", "Droidloom 的设置未完成"),
     ("Setting up…", "正在设置…"),
     ("Not set up", "未设置"),
     ("On – not set up", "开启 – 未设置"),

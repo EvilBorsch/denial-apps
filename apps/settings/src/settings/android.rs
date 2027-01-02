@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use denial_look::words::{fill, tr};
-use denial_look_gpui::{Icon, island, solid};
+use denial_look_gpui::{Icon, island, say, solid};
 use gpui::{
     ClipboardItem, Context, Div, FontWeight, ObjectFit, SharedString, Stateful, StyledImage, Task,
     div, img, prelude::*, px,
@@ -335,7 +335,10 @@ impl Settings {
                 view.android.isolation = Some(now);
                 match set {
                     Err(why) => view.note(
-                        fill("Could not change the isolation: {why}", &[("why", &why)]),
+                        fill(
+                            "Could not change the isolation: {why}",
+                            &[("why", &say(why))],
+                        ),
                         cx,
                     ),
                     Ok(()) if now.pending && view.android.stats.is_some() => {
@@ -379,7 +382,10 @@ impl Settings {
                 view.android.contacts = Some(now.unwrap_or(!on));
                 match set {
                     Err(why) => view.note(
-                        fill("Could not change the contacts: {why}", &[("why", &why)]),
+                        fill(
+                            "Could not change the contacts: {why}",
+                            &[("why", &say(why))],
+                        ),
                         cx,
                     ),
                     Ok(()) if view.android.stats.is_some() => view.ask_restart_android(cx),
@@ -532,7 +538,7 @@ impl Settings {
                     .px(px(ROW_PAD))
                     .pb(px(ROW_GAP))
                     .text_color(solid(self.look.palette.secondary))
-                    .child(SharedString::from(why.to_owned()))
+                    .child(say(why.to_owned()))
             });
             parts.push(
                 island(&self.look)
@@ -1293,7 +1299,7 @@ impl Settings {
                     } else {
                         "Could not start Android: {why}"
                     };
-                    view.note(tr(words).replace("{why}", &why), cx);
+                    view.note(fill(words, &[("why", &say(why.clone()))]), cx);
                     view.android.start_failed = Some(why);
                 }
                 cx.notify();

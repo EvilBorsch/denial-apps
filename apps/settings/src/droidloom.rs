@@ -499,8 +499,9 @@ pub fn prepare() -> Result<(), String> {
     }
 }
 
-/// Why Droidloom's setup failed, from what it said: the first of its "failed"
-/// lines, which is the setup's own when pkexec ran it, else its last line.
+/// Почему не удалась настройка Droidloom, по её выводу: первая строка
+/// «failed» (если настройку запускал pkexec, это её собственная причина),
+/// иначе последняя непустая строка.
 fn setup_failure(said: &str) -> String {
     const FAILED: &str = "Droidloom package setup failed: ";
     said.lines()
@@ -733,6 +734,17 @@ mod tests {
         // A helper that says something else: its last line.
         assert_eq!(setup_failure("one\ntwo\n\n"), "two");
         assert_eq!(setup_failure(""), "Droidloom's setup did not finish");
+    }
+
+    /// Причины отказа, которые называют сами Настройки, есть в таблицах:
+    /// страница Android подставляет их в переведённое сообщение.
+    #[test]
+    fn its_own_reasons_read_in_each_language() {
+        for why in ["Not allowed", &setup_failure("")] {
+            for words in [crate::words::CHINESE, crate::words_ru::RUSSIAN] {
+                assert!(words.iter().any(|(english, _)| *english == why), "{why}");
+            }
+        }
     }
 
     #[test]
