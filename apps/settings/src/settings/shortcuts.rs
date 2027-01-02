@@ -44,7 +44,9 @@ pub(super) fn action_label(action: &str) -> String {
         "openApplications" => "Open applications",
         "openDashboard" => "Open dashboard",
         "openSettings" => "Open Settings",
+        "toggleOverview" => "Open or close overview",
         "openOverview" => "Open overview",
+        "closeOverview" => "Close overview",
         "toggleVerticalMaximize" => "Maximize vertically",
         "windowSwitcher" => "Switch windows",
         "openClipboard" => "Open clipboard",
@@ -69,6 +71,10 @@ pub(super) fn action_label(action: &str) -> String {
         "focusRight" => "Focus window right",
         "focusUp" => "Focus window above",
         "focusDown" => "Focus window below",
+        "focusNextMonitor" => "Focus next display",
+        "focusPreviousMonitor" => "Focus previous display",
+        "scrollLayoutUp" => "Scroll the layout up",
+        "scrollLayoutDown" => "Scroll the layout down",
         "swapLeft" => "Swap window left",
         "swapRight" => "Swap window right",
         "swapUp" => "Swap window upward",
@@ -83,6 +89,7 @@ pub(super) fn action_label(action: &str) -> String {
         "resizeShrinkHeight" => "Shrink window height",
         "resetWindowHeight" => "Reset window height",
         "resetWindowWidth" => "Reset window width",
+        "cyclePresetWindowWidth" => "Next preset window width",
         // An action of a newer Denial: its name, spaced.
         _ => return spaced(action),
     };
@@ -608,7 +615,9 @@ mod tests {
         "openApplications",
         "openDashboard",
         "openSettings",
+        "toggleOverview",
         "openOverview",
+        "closeOverview",
         "toggleVerticalMaximize",
         "windowSwitcher",
         "openClipboard",
@@ -632,6 +641,10 @@ mod tests {
         "focusRight",
         "focusUp",
         "focusDown",
+        "focusNextMonitor",
+        "focusPreviousMonitor",
+        "scrollLayoutUp",
+        "scrollLayoutDown",
         "swapLeft",
         "swapRight",
         "swapUp",
@@ -646,6 +659,7 @@ mod tests {
         "resizeShrinkHeight",
         "resetWindowHeight",
         "resetWindowWidth",
+        "cyclePresetWindowWidth",
     ];
 
     /// The labels deniald gives its own actions (`BuiltinAction::label`).
