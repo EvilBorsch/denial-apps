@@ -129,7 +129,8 @@ impl Settings {
             let current = format!("{:.0}", amps.abs() * 1000.0);
             details.push((title, fill("{current} mA", &[("current", &current)])));
         }
-        // The battery's own figure, where the supplies do not say what flows.
+        // Мощность самой батареи — только если источники питания ядра не дают
+        // расчёта «Мощность сейчас».
         let drawn = now.watts.unwrap_or(battery.power);
         if sample.is_none() && drawn > 0.0 {
             let title = match battery.charge {

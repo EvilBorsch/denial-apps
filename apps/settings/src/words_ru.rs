@@ -398,7 +398,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Language", "Язык"),
     ("Keyboard", "Клавиатура"),
     ("Autocorrect", "Автоисправление"),
-    ("Auto-capitalization", "Автозаглавные"),
+    ("Auto-capitalization", "Автоматические заглавные буквы"),
     (
         "Start sentences and names with a capital",
         "Предложения и имена начинаются с заглавной буквы",
@@ -475,9 +475,9 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Current into the battery", "Ток зарядки"),
     ("Current out of the battery", "Ток разрядки"),
     ("Charger", "Зарядное устройство"),
-    ("USB charger", "USB-адаптер"),
+    ("USB charger", "Блок питания USB"),
     ("USB port", "USB-порт"),
-    ("Apple charger", "Адаптер Apple"),
+    ("Apple charger", "Блок питания Apple"),
     ("Using", "Потребление"),
     (
         "Charging · full in {time}",
@@ -666,7 +666,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("When the phone is on a network", "Когда устройство в сети"),
     ("Mobile data", "Мобильный интернет"),
     ("SIM used", "Используемая SIM-карта"),
-    ("Preferred network", "Предпочитаемая сеть"),
+    ("Preferred network", "Предпочтительный тип сети"),
     (
         "Which networks the phone may use",
         "Какие сети может использовать устройство",
@@ -909,7 +909,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Shrink window height", "Уменьшить высоту окна"),
     ("Reset window height", "Сбросить высоту окна"),
     ("Reset window width", "Сбросить ширину окна"),
-    ("Next preset window width", "Следующая готовая ширина окна"),
+    (
+        "Next preset window width",
+        "Переключить ширину окна (⅓, ½, ⅔)",
+    ),
     ("Switch apps", "Переключить приложения"),
     ("Switch windows of the app", "Переключить окна приложения"),
     ("Search", "Поиск"),
@@ -1402,7 +1405,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Focused-window border width", "Толщина рамки активного окна"),
     ("Drawn outside the window, so it never covers what is in it", "Рисуется снаружи окна и не перекрывает его содержимое"),
     ("Animation speed", "Скорость анимации"),
-    ("Liquid animations", "Плавные «жидкие» анимации"),
+    ("Liquid animations", "«Жидкие» анимации"),
     ("Subtle", "Лёгкие"),
     ("Liquid", "Жидкие"),
     (
@@ -2890,7 +2893,7 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ),
     (
         "It leaves this list. You can add it again.",
-        "Он исчезнет из этого списка. Добавить его можно снова.",
+        "Он исчезнет из этого списка. Его можно будет добавить снова.",
     ),
     (
         "Select a Flutter project containing pubspec.yaml and lib/main.dart.",
