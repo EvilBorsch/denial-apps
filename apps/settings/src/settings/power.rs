@@ -115,7 +115,10 @@ impl Settings {
         }
         let now = &power.readings;
         if let Some(volts) = now.volts {
-            details.push(("Voltage", format!("{volts:.2} V")));
+            details.push((
+                "Voltage",
+                fill("{volts} V", &[("volts", &format!("{volts:.2}"))]),
+            ));
         }
         let flow = now.amps.and_then(|amps| flow(amps, battery.charge));
         if let (Some(flow), Some(amps)) = (flow, now.amps) {
@@ -123,7 +126,8 @@ impl Settings {
                 Flow::In => "Current into the battery",
                 Flow::Out => "Current out of the battery",
             };
-            details.push((title, format!("{:.0} mA", amps.abs() * 1000.0)));
+            let current = format!("{:.0}", amps.abs() * 1000.0);
+            details.push((title, fill("{current} mA", &[("current", &current)])));
         }
         // The battery's own figure, where the supplies do not say what flows.
         let drawn = now.watts.unwrap_or(battery.power);
@@ -814,11 +818,15 @@ fn flow(amps: f64, charge: Charge) -> Option<Flow> {
 /// What a charger agreed to, as one is labelled: "USB PD, 9 V, 2.22 A".
 fn agreed(charger: &battery::Charger) -> String {
     // To two places, and no zeros at the end.
-    let short = |value: f64| (value * 100.0).round() / 100.0;
+    let short = |value: f64| ((value * 100.0).round() / 100.0).to_string();
     [
         charger.kind.map(|kind| tr(kind).to_owned()),
-        charger.volts.map(|volts| format!("{} V", short(volts))),
-        charger.amps.map(|amps| format!("{} A", short(amps))),
+        charger
+            .volts
+            .map(|volts| fill("{volts} V", &[("volts", &short(volts))])),
+        charger
+            .amps
+            .map(|amps| fill("{amps} A", &[("amps", &short(amps))])),
     ]
     .into_iter()
     .flatten()
