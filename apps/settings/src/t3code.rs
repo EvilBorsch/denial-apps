@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use denial_look::words::fill;
 use serde_json::{Value, json};
 
 pub const DEFAULT_REPO_URL: &str = "https://github.com/EvilBorsch/t3code.git";
@@ -23,6 +24,57 @@ const PACKAGED_SHELL_BIN: &str = "/opt/T3 Code (Beta)/t3code";
 const PACKAGED_APP_ASAR: &str = "/opt/T3 Code (Beta)/resources/app.asar";
 const HOT_BUNDLE_SCHEMA_VERSION: u64 = 1;
 const HOT_BUNDLE_MANIFEST_ASSET: &str = "t3-hot-bundle.json";
+
+/// Причины отказа: страница показывает их на языке приложения.
+const BAD_MANIFEST: &str = "The T3 Code update manifest is not valid: {why}";
+const NEWER_MANIFEST: &str = "This version of Settings does not know the T3 Code update format";
+const MANIFEST_LACKS: &str = "The T3 Code update manifest has no {name}";
+const NO_LAUNCHER: &str = "The T3 Code launcher is missing";
+const NOT_STARTED: &str = "Could not start T3 Code: {why}";
+const NOT_CREATED: &str = "Could not create {path}: {why}";
+const NOT_WRITTEN: &str = "Could not write {path}: {why}";
+const NOT_RUN: &str = "Could not run {program}: {why}";
+const NOT_DOWNLOADED: &str = "Could not download {url}: {why}";
+const WRONG_SUM: &str = "{file} is damaged: its SHA-256 is {actual}, not {expected}";
+const NO_SUM: &str = "sha256sum gave no checksum";
+const NOT_UNPACKED: &str = "Could not unpack the T3 Code update: {why}";
+const INCOMPLETE_UPDATE: &str = "The T3 Code update has no desktop main.cjs or server bin.mjs";
+const DPKG_FAILED: &str = "dpkg ended with {status}";
+
+fn not_created(path: &Path, why: std::io::Error) -> String {
+    fill(
+        NOT_CREATED,
+        &[
+            ("path", &path.display().to_string()),
+            ("why", &why.to_string()),
+        ],
+    )
+}
+
+fn not_written(path: &Path, why: std::io::Error) -> String {
+    fill(
+        NOT_WRITTEN,
+        &[
+            ("path", &path.display().to_string()),
+            ("why", &why.to_string()),
+        ],
+    )
+}
+
+fn not_run(program: &str, why: std::io::Error) -> String {
+    fill(NOT_RUN, &[("program", program), ("why", &why.to_string())])
+}
+
+fn not_downloaded(url: &str, why: &str) -> String {
+    fill(NOT_DOWNLOADED, &[("url", url), ("why", why)])
+}
+
+fn wrong_sum(file: &str, expected: &str, actual: &str) -> String {
+    fill(
+        WRONG_SUM,
+        &[("file", file), ("expected", expected), ("actual", actual)],
+    )
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ShellPackageInfo {
@@ -288,9 +340,9 @@ fn parse_active_hot_bundle(text: &str) -> Option<ActiveHotBundle> {
 
 fn parse_hot_bundle_manifest(text: &str) -> Result<HotBundleManifest, String> {
     let val: Value =
-        serde_json::from_str(text).map_err(|e| format!("Invalid hot-bundle manifest JSON: {e}"))?;
+        serde_json::from_str(text).map_err(|e| fill(BAD_MANIFEST, &[("why", &e.to_string())]))?;
     if val.get("schemaVersion").and_then(Value::as_u64) != Some(HOT_BUNDLE_SCHEMA_VERSION) {
-        return Err("Unsupported hot-bundle schemaVersion".to_owned());
+        return Err(NEWER_MANIFEST.to_owned());
     }
     let field = |name: &str| -> Result<String, String> {
         val.get(name)
@@ -298,7 +350,7 @@ fn parse_hot_bundle_manifest(text: &str) -> Result<HotBundleManifest, String> {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            .ok_or_else(|| format!("Hot-bundle manifest missing {name}"))
+            .ok_or_else(|| fill(MANIFEST_LACKS, &[("name", name)]))
     };
     Ok(HotBundleManifest {
         version: field("version")?,
@@ -513,7 +565,7 @@ pub fn launch(override_dir: Option<&str>) -> Result<(), String> {
     } else if Path::new(PACKAGED_SHELL_BIN).is_file() {
         PathBuf::from(PACKAGED_SHELL_BIN)
     } else {
-        return Err("T3 Code launcher is missing".to_owned());
+        return Err(NO_LAUNCHER.to_owned());
     };
     Command::new(&bin)
         .arg("--ozone-platform=wayland")
@@ -523,7 +575,7 @@ pub fn launch(override_dir: Option<&str>) -> Result<(), String> {
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|err| format!("Failed to launch T3 Code: {err}"))
+        .map_err(|err| fill(NOT_STARTED, &[("why", &err.to_string())]))
 }
 
 /// Устанавливает или обновляет `EvilBorsch/t3code` через стабильный OTA-механизм
@@ -537,8 +589,8 @@ pub fn install_or_update(
     let install_dir = resolve_install_dir(override_dir);
     let state_dir = install_dir.join("state");
     for sub in ["state", "config", "data", "cache"] {
-        fs::create_dir_all(install_dir.join(sub))
-            .map_err(|e| format!("Could not create T3 Code directory {sub}: {e}"))?;
+        let dir = install_dir.join(sub);
+        fs::create_dir_all(&dir).map_err(|e| not_created(&dir, e))?;
     }
 
     let (owner, repo) = parse_github_repo(if repo_url.trim().is_empty() {
@@ -571,7 +623,10 @@ pub fn install_or_update(
 
         write_packaged_launcher(&install_dir)?;
         if compare_semver(&manifest.version, &current_version) != Ordering::Greater {
-            return Ok(format!("v{current_version} (актуальная)"));
+            return Ok(fill(
+                "v{version}, the latest",
+                &[("version", &current_version)],
+            ));
         }
 
         let archive_url = format!(
@@ -587,16 +642,16 @@ pub fn install_or_update(
         let actual_sha = sha256_file(&tmp_archive)?;
         if actual_sha != manifest.sha256 {
             let _ = fs::remove_file(&tmp_archive);
-            return Err(format!(
-                "Hot-bundle SHA-256 mismatch: expected {}, got {actual_sha}",
-                manifest.sha256
+            return Err(wrong_sum(
+                &manifest.asset_name,
+                &manifest.sha256,
+                &actual_sha,
             ));
         }
 
         let hot_root = state_dir.join("hot-bundles");
         let versions_dir = hot_root.join("versions");
-        fs::create_dir_all(&versions_dir)
-            .map_err(|e| format!("Could not create hot-bundles dir: {e}"))?;
+        fs::create_dir_all(&versions_dir).map_err(|e| not_created(&versions_dir, e))?;
         let target_dir = versions_dir.join(&manifest.version);
         let staging_dir = versions_dir.join(format!(
             "{}.staging-{}",
@@ -604,8 +659,7 @@ pub fn install_or_update(
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&staging_dir);
-        fs::create_dir_all(&staging_dir)
-            .map_err(|e| format!("Could not create staging dir: {e}"))?;
+        fs::create_dir_all(&staging_dir).map_err(|e| not_created(&staging_dir, e))?;
 
         let tar_out = Command::new("tar")
             .arg("-xzf")
@@ -613,13 +667,13 @@ pub fn install_or_update(
             .arg("-C")
             .arg(&staging_dir)
             .output()
-            .map_err(|e| format!("Could not run tar: {e}"))?;
+            .map_err(|e| not_run("tar", e))?;
         let _ = fs::remove_file(&tmp_archive);
         if !tar_out.status.success() {
             let _ = fs::remove_dir_all(&staging_dir);
-            return Err(format!(
-                "Failed to extract hot-bundle: {}",
-                String::from_utf8_lossy(&tar_out.stderr).trim()
+            return Err(fill(
+                NOT_UNPACKED,
+                &[("why", String::from_utf8_lossy(&tar_out.stderr).trim())],
             ));
         }
 
@@ -627,12 +681,11 @@ pub fn install_or_update(
         let server_mjs = staging_dir.join("apps/server/dist/bin.mjs");
         if !main_cjs.is_file() || !server_mjs.is_file() {
             let _ = fs::remove_dir_all(&staging_dir);
-            return Err("Hot-bundle archive is missing desktop main.cjs or server bin.mjs".to_owned());
+            return Err(INCOMPLETE_UPDATE.to_owned());
         }
 
         let _ = fs::remove_dir_all(&target_dir);
-        fs::rename(&staging_dir, &target_dir)
-            .map_err(|e| format!("Could not publish hot-bundle: {e}"))?;
+        fs::rename(&staging_dir, &target_dir).map_err(|e| not_written(&target_dir, e))?;
 
         let active_record = json!({
             "schemaVersion": HOT_BUNDLE_SCHEMA_VERSION,
@@ -642,17 +695,9 @@ pub fn install_or_update(
         });
         let active_path = hot_root.join("active.json");
         let active_tmp = hot_root.join(format!("active.json.{}.tmp", std::process::id()));
-        fs::write(
-            &active_tmp,
-            format!(
-                "{}\n",
-                serde_json::to_string_pretty(&active_record)
-                    .map_err(|e| format!("Could not serialize active.json: {e}"))?
-            ),
-        )
-        .map_err(|e| format!("Could not write active.json: {e}"))?;
-        fs::rename(&active_tmp, &active_path)
-            .map_err(|e| format!("Could not activate hot-bundle: {e}"))?;
+        fs::write(&active_tmp, format!("{active_record:#}\n"))
+            .map_err(|e| not_written(&active_tmp, e))?;
+        fs::rename(&active_tmp, &active_path).map_err(|e| not_written(&active_path, e))?;
         let _ = fs::remove_file(hot_root.join("boot-attempt.json"));
         let _ = provision_hot_bundle_speech_modules(&hot_root);
 
@@ -670,9 +715,9 @@ pub fn install_or_update(
             && tcp_open(read_server_runtime(&state_dir).0.unwrap_or(DEFAULT_PORT))
             && compare_semver(&manifest.version, rv) == Ordering::Greater
         {
-            return Ok(format!(
-                "v{} (OTA) — перезапустите T3 Code для применения",
-                manifest.version
+            return Ok(fill(
+                "v{version}, restart T3 Code to use it",
+                &[("version", &manifest.version)],
             ));
         }
         return Ok(format!("v{} (OTA)", manifest.version));
@@ -696,9 +741,7 @@ pub fn install_or_update(
         let actual = sha256_file(&tmp_deb)?;
         if actual != expected {
             let _ = fs::remove_file(&tmp_deb);
-            return Err(format!(
-                "{deb_name} SHA-256 mismatch: expected {expected}, got {actual}"
-            ));
+            return Err(wrong_sum(&deb_name, &expected, &actual));
         }
     }
 
@@ -706,7 +749,7 @@ pub fn install_or_update(
         .args(["dpkg", "-i"])
         .arg(&tmp_deb)
         .output()
-        .map_err(|e| format!("Could not start pkexec dpkg: {e}"))?;
+        .map_err(|e| not_run("pkexec", e))?;
     let _ = fs::remove_file(&tmp_deb);
     if !install_out.status.success() {
         let stderr = String::from_utf8_lossy(&install_out.stderr);
@@ -720,7 +763,7 @@ pub fn install_or_update(
             .collect::<Vec<_>>()
             .join(" | ");
         return Err(if tail.is_empty() {
-            format!("dpkg exited with {}", install_out.status)
+            fill(DPKG_FAILED, &[("status", &install_out.status.to_string())])
         } else {
             tail
         });
@@ -870,14 +913,14 @@ fn curl_text(url: &str) -> Result<String, String> {
             url,
         ])
         .output()
-        .map_err(|e| format!("Could not run curl: {e}"))?;
+        .map_err(|e| not_run("curl", e))?;
     if !out.status.success() {
-        return Err(format!(
-            "Failed to fetch {url}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
+        return Err(not_downloaded(
+            url,
+            String::from_utf8_lossy(&out.stderr).trim(),
         ));
     }
-    String::from_utf8(out.stdout).map_err(|e| format!("Invalid UTF-8 from {url}: {e}"))
+    String::from_utf8(out.stdout).map_err(|e| not_downloaded(url, &e.to_string()))
 }
 
 fn curl_download(url: &str, dest: &Path) -> Result<(), String> {
@@ -886,12 +929,12 @@ fn curl_download(url: &str, dest: &Path) -> Result<(), String> {
         .arg(dest)
         .arg(url)
         .output()
-        .map_err(|e| format!("Could not run curl: {e}"))?;
+        .map_err(|e| not_run("curl", e))?;
     if !out.status.success() {
         let _ = fs::remove_file(dest);
-        return Err(format!(
-            "Failed to download {url}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
+        return Err(not_downloaded(
+            url,
+            String::from_utf8_lossy(&out.stderr).trim(),
         ));
     }
     Ok(())
@@ -901,16 +944,16 @@ fn sha256_file(path: &Path) -> Result<String, String> {
     let out = Command::new("sha256sum")
         .arg(path)
         .output()
-        .map_err(|e| format!("Could not run sha256sum: {e}"))?;
+        .map_err(|e| not_run("sha256sum", e))?;
     if !out.status.success() {
-        return Err("sha256sum failed".to_owned());
+        return Err(NO_SUM.to_owned());
     }
     String::from_utf8_lossy(&out.stdout)
         .split_whitespace()
         .next()
         .map(|s| s.trim().to_lowercase())
         .filter(|s| s.len() == 64)
-        .ok_or_else(|| "Unexpected sha256sum output".to_owned())
+        .ok_or_else(|| NO_SUM.to_owned())
 }
 
 fn find_sha256_in_sums(sums: &str, filename: &str) -> Option<String> {
@@ -942,12 +985,12 @@ fi
 exec "{PACKAGED_SHELL_BIN}" --disable-setuid-sandbox "$@"
 "#
     );
-    fs::write(&launcher, script).map_err(|e| format!("Could not write launcher: {e}"))?;
+    fs::write(&launcher, script).map_err(|e| not_written(&launcher, e))?;
     fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755))
-        .map_err(|e| format!("Could not chmod launcher: {e}"))?;
+        .map_err(|e| not_written(&launcher, e))?;
 
     let apps_dir = home_dir().join(".local/share/applications");
-    fs::create_dir_all(&apps_dir).map_err(|e| format!("Could not create applications dir: {e}"))?;
+    fs::create_dir_all(&apps_dir).map_err(|e| not_created(&apps_dir, e))?;
     let icon = if Path::new("/usr/share/icons/hicolor/512x512/apps/t3code.png").is_file() {
         "t3code".to_owned()
     } else {
@@ -965,8 +1008,8 @@ Terminal=false\n\
 Categories=Development;\n",
         launcher.display()
     );
-    fs::write(apps_dir.join("com.t3tools.T3Code.desktop"), desktop)
-        .map_err(|e| format!("Could not write desktop entry: {e}"))?;
+    let entry = apps_dir.join("com.t3tools.T3Code.desktop");
+    fs::write(&entry, desktop).map_err(|e| not_written(&entry, e))?;
     let _ = PACKAGED_SHELL_DIR;
     Ok(())
 }
@@ -975,6 +1018,31 @@ Categories=Development;\n",
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Страница подставляет причину в «Ошибка: {why}».
+    #[test]
+    fn its_own_reasons_read_in_each_language() {
+        for why in [
+            BAD_MANIFEST,
+            NEWER_MANIFEST,
+            MANIFEST_LACKS,
+            NO_LAUNCHER,
+            NOT_STARTED,
+            NOT_CREATED,
+            NOT_WRITTEN,
+            NOT_RUN,
+            NOT_DOWNLOADED,
+            WRONG_SUM,
+            NO_SUM,
+            NOT_UNPACKED,
+            INCOMPLETE_UPDATE,
+            DPKG_FAILED,
+        ] {
+            for words in [crate::words::CHINESE, crate::words_ru::RUSSIAN] {
+                assert!(words.iter().any(|(english, _)| *english == why), "{why}");
+            }
+        }
+    }
 
     #[test]
     fn parses_provider_cache_snapshot() {
