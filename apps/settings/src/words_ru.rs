@@ -150,8 +150,8 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Scale, windows, wallpaper", "Масштаб, окна, обои"),
     ("Sound and vibration", "Звук и вибрация"),
     (
-        "Volume, ringtone, vibration",
-        "Громкость, мелодия звонка, вибрация",
+        "Silent, volume, ringtone, vibration",
+        "Без звука, громкость, мелодия звонка, вибрация",
     ),
     ("Notifications", "Уведомления"),
     (
@@ -338,6 +338,36 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Android apps close, and open again on a tap.",
         "Android-приложения закроются и снова откроются по касанию.",
     ),
+    ("Google Play", "Google Play"),
+    ("Google Play certification", "Сертификация Google Play"),
+    (
+        "If Google Play says this device is not certified, register it with Google, wait a few minutes, then clear Play and restart.",
+        "Если Google Play сообщает, что устройство не сертифицировано, зарегистрируйте его в Google, подождите несколько минут, затем очистите данные Play и перезапустите Android.",
+    ),
+    (
+        "ID copied. Paste it on Google's page, wait a few minutes, then tap Clear Play & restart.",
+        "ID скопирован. Вставьте его на странице Google, подождите несколько минут и нажмите «Очистить Play и перезапустить».",
+    ),
+    ("ID copied", "ID скопирован"),
+    (
+        "Clearing Google Play and restarting…",
+        "Очистка Google Play и перезапуск…",
+    ),
+    ("Copy ID & open Google", "Скопировать ID и открыть Google"),
+    ("Clear Play & restart", "Очистить Play и перезапустить"),
+    (
+        "Google has not assigned an ID yet. Open Play Store with an internet connection and wait a moment.",
+        "Google ещё не присвоил ID. Откройте Play Маркет при подключённом интернете и немного подождите.",
+    ),
+    ("Check again", "Проверить ещё раз"),
+    (
+        "Clear Google Play and restart?",
+        "Очистить Google Play и перезапустить?",
+    ),
+    (
+        "Clears only Google Play Store and Google Play services data, then restarts Android. Your other Android apps and their data stay.",
+        "Будут удалены только данные Google Play Маркета и сервисов Google Play, затем Android перезапустится. Остальные Android-приложения и их данные сохранятся.",
+    ),
     (
         "Could not restart Android: {why}",
         "Не удалось перезапустить Android: {why}",
@@ -364,6 +394,11 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Language", "Язык"),
     ("Keyboard", "Клавиатура"),
     ("Autocorrect", "Автоисправление"),
+    ("Auto-capitalization", "Автозаглавные"),
+    (
+        "Start sentences and names with a capital",
+        "Предложения и имена начинаются с заглавной буквы",
+    ),
     ("Show the key you press", "Показывать нажатую клавишу"),
     ("Keyboard height", "Высота клавиатуры"),
     (
@@ -429,6 +464,13 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("From charger", "От зарядного устройства"),
     ("Discharging", "Разряжается"),
     ("{watts} W", "{watts} Вт"),
+    ("Voltage", "Напряжение"),
+    ("Current into the battery", "Ток зарядки"),
+    ("Current out of the battery", "Ток разрядки"),
+    ("Charger", "Зарядное устройство"),
+    ("USB charger", "USB-адаптер"),
+    ("USB port", "USB-порт"),
+    ("Apple charger", "Адаптер Apple"),
     ("Using", "Потребление"),
     (
         "Charging · full in {time}",
@@ -443,6 +485,64 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("About {time} left", "Осталось около {time}"),
     ("Plugged in", "Подключено к сети"),
     ("On battery", "От батареи"),
+    ("Battery usage", "Расход заряда"),
+    ("24 hours", "24 часа"),
+    ("7 days", "7 дней"),
+    ("31 days", "31 день"),
+    ("Screen on", "Экран вкл."),
+    ("Screen off", "Экран выкл."),
+    ("Asleep", "Сон"),
+    ("Today", "Сегодня"),
+    ("Yesterday", "Вчера"),
+    ("Current", "Текущая"),
+    ("No usage recorded yet", "Данных о расходе пока нет"),
+    (
+        "Data appears as the battery is used.",
+        "Данные появятся по мере расхода заряда.",
+    ),
+    (
+        "The battery recorder is not running.",
+        "Служба статистики батареи не запущена.",
+    ),
+    ("Recorder stopped", "Служба статистики остановлена"),
+    ("{wh} Wh used", "Израсходовано {wh} Вт·ч"),
+    ("+{wh} Wh charged", "Заряжено +{wh} Вт·ч"),
+    ("{pct}% brightness", "яркость {pct}%"),
+    ("{pct}% deep sleep", "глубокий сон {pct}%"),
+    ("Hardware activity", "Работа оборудования"),
+    (
+        "CPU, memory, sleep states, wakeups",
+        "Процессор, память, режимы сна, пробуждения",
+    ),
+    ("Hourly history", "История по часам"),
+    ("1 hour recorded", "Записан 1 час"),
+    ("{count} hours recorded", "Записано часов: {count}"),
+    ("Compare builds", "Сравнение сборок"),
+    ("{count} builds · {latest}", "Сборок: {count} · {latest}"),
+    (
+        "No hardware activity recorded for this state.",
+        "Для этого состояния данных о работе оборудования нет.",
+    ),
+    ("Fuel gauge", "Датчик заряда"),
+    ("Booked energy", "Учтённый расход"),
+    ("Gauge count", "По датчику"),
+    ("Mean {ghz} GHz", "В среднем {ghz} ГГц"),
+    ("Estimated CPU power", "Расчётная мощность процессора"),
+    ("Powered hardware", "Включённое оборудование"),
+    ("Storage (UFS)", "Хранилище (UFS)"),
+    ("GPU", "GPU"),
+    ("Mean frequency", "Средняя частота"),
+    ("Lowest frequency", "Минимальная частота"),
+    ("Peak frequency", "Максимальная частота"),
+    ("System sleep", "Сон системы"),
+    ("Subsystems asleep", "Сон подсистем"),
+    ("Whole chip", "Весь чип"),
+    ("Wakeups", "Пробуждения"),
+    ("Total wakeups", "Всего пробуждений"),
+    ("Held awake by", "Не дают уснуть"),
+    ("Network traffic", "Сетевой трафик"),
+    ("Last 31 days", "За последние 31 день"),
+    ("Since {time}", "С {time}"),
     // Display.
     ("Display brightness", "Яркость экрана"),
     ("Hardware brightness", "Яркость подсветки"),
@@ -525,6 +625,11 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     // Mobile network.
     ("SIM 1", "SIM 1"),
     ("SIM 2", "SIM 2"),
+    ("SIM cards", "SIM-карты"),
+    ("SIM for mobile data", "SIM-карта для мобильного интернета"),
+    ("SIM for calls", "SIM-карта для звонков"),
+    ("SIM for new conversations", "SIM-карта для новых переписок"),
+    ("Unlock {slot}", "Разблокировать {slot}"),
     (
         "Mobile network is not available",
         "Мобильная сеть недоступна",
@@ -554,9 +659,23 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("When the phone is on a network", "Когда устройство в сети"),
     ("Mobile data", "Мобильный интернет"),
     ("SIM used", "Используемая SIM-карта"),
+    ("Preferred network", "Предпочитаемая сеть"),
     (
-        "For messages, calls and data",
-        "Для сообщений, звонков и интернета",
+        "Which networks the phone may use",
+        "Какие сети может использовать устройство",
+    ),
+    ("Use 4G only?", "Использовать только 4G?"),
+    ("Use 4G only", "Только 4G"),
+    (
+        "VoLTE is not working on this phone now. On 4G only it cannot make or receive calls.",
+        "VoLTE сейчас не работает. В режиме «Только 4G» звонить и принимать звонки не получится.",
+    ),
+    ("5G (Auto)", "5G (авто)"),
+    ("4G", "4G"),
+    ("4G only", "Только 4G"),
+    (
+        "Could not change the network mode: {why}",
+        "Не удалось изменить режим сети: {why}",
     ),
     ("Network type", "Тип сети"),
     ("Yes", "Да"),
@@ -866,6 +985,58 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Аппаратный адрес, который видит сеть",
     ),
     ("Join with a new password", "Подключиться с новым паролем"),
+    ("IP settings", "Настройки IP"),
+    ("Fixed", "Вручную"),
+    ("DNS servers", "DNS-серверы"),
+    ("Fixed IP address", "Постоянный IP-адрес"),
+    (
+        "An address no other device on this network uses",
+        "Адрес, который не занят другим устройством в этой сети",
+    ),
+    (
+        "IP addresses, separated by commas",
+        "IP-адреса через запятую",
+    ),
+    (
+        "Enter an IPv4 address, such as 192.168.1.22/24",
+        "Введите адрес IPv4, например 192.168.1.22/24",
+    ),
+    (
+        "Add the prefix, such as /24",
+        "Добавьте префикс, например /24",
+    ),
+    (
+        "The prefix is a number from 1 to 32, or a netmask",
+        "Префикс — это число от 1 до 32 или маска сети",
+    ),
+    (
+        "No device can have this address",
+        "Такой адрес нельзя назначить устройству",
+    ),
+    (
+        "Enter an IPv4 address, such as 192.168.1.1",
+        "Введите адрес IPv4, например 192.168.1.1",
+    ),
+    (
+        "The gateway cannot be the address above",
+        "Шлюз не может совпадать с адресом выше",
+    ),
+    (
+        "The gateway is not in the same network as the address",
+        "Шлюз и адрес находятся в разных сетях",
+    ),
+    (
+        "Enter IP addresses, separated by commas",
+        "Введите IP-адреса через запятую",
+    ),
+    (
+        "IPv6 is off for this network: enter IPv4 addresses",
+        "IPv6 для этой сети выключен: введите адреса IPv4",
+    ),
+    (
+        "Enter at least one DNS server",
+        "Введите хотя бы один DNS-сервер",
+    ),
     ("Connecting to {name}", "Подключение к {name}"),
     (
         "Could not turn Wi-Fi on: {why}",
@@ -1033,6 +1204,16 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     (
         "The swipes still work where the pills were",
         "Свайпы продолжают работать там, где были полосы",
+    ),
+    ("Double tap to wake", "Включать экран двойным касанием"),
+    (
+        "Two taps on the dark screen turn it on",
+        "Дважды коснитесь погасшего экрана, и он включится",
+    ),
+    ("Double tap to sleep", "Выключать экран двойным касанием"),
+    (
+        "Two taps on home or the lock screen turn the screen off",
+        "Дважды коснитесь домашнего экрана или экрана блокировки, и экран погаснет",
     ),
     // Android background usage & Clear default apps (v0.7.3).
     ("Run in the background", "Работа в фоне"),
@@ -1208,7 +1389,12 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Drawn outside the window, so it never covers what is in it", "Рисуется снаружи окна и не перекрывает его содержимое"),
     ("Animation speed", "Скорость анимации"),
     ("Liquid animations", "Плавные «жидкие» анимации"),
-    ("Sliders, tiles and the home pill move like water", "Ползунки, плитки и индикатор «Домой» двигаются плавно, как жидкость"),
+    ("Subtle", "Лёгкие"),
+    ("Liquid", "Жидкие"),
+    (
+        "How sliders, tiles and the home pill move",
+        "Как двигаются ползунки, плитки и индикатор «Домой»",
+    ),
     ("Phone shade", "Шторка в мобильном режиме"),
     ("Glass sheet", "Стеклянная шторка"),
     ("Fade in", "Плавное появление"),
@@ -1584,10 +1770,6 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "The native apps, this one among them",
         "Нативные приложения, в том числе это",
     ),
-    (
-        "App icons, under CC BY-SA 4.0",
-        "Значки приложений, лицензия CC BY-SA 4.0",
-    ),
     ("Volume", "Громкость"),
     ("Media", "Мультимедиа"),
     (
@@ -1629,8 +1811,11 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Wallpaper", "Обои"),
     ("Accent colour", "Акцентный цвет"),
     ("From wallpaper", "Из обоев"),
+    ("Wallpaper colours", "Цвета из обоев"),
     ("Lavender", "Лавандовый"),
+    ("Black", "Чёрный"),
     ("Blue", "Синий"),
+    ("White", "Белый"),
     ("Teal", "Бирюзовый"),
     ("Green", "Зелёный"),
     ("Amber", "Янтарный"),
@@ -1729,6 +1914,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Используются обои рабочего стола",
     ),
     ("Saved wallpaper", "Сохранённые обои"),
+    (
+        "{displays}: own wallpaper until you pick one here",
+        "{displays}: свои обои, пока вы не выберете здесь другие",
+    ),
     ("Wallpaper status unavailable", "Состояние обоев недоступно"),
     (
         "Live / app-managed wallpaper active",
@@ -1941,6 +2130,40 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Its files, accounts and settings go, as if just installed.",
         "Файлы, учётные записи и настройки приложения будут удалены, как будто его только что установили.",
     ),
+    ("Contacts", "Контакты"),
+    (
+        "Use this device's contacts",
+        "Использовать контакты этого устройства",
+    ),
+    (
+        "Android apps read them instead of Android's own",
+        "Android-приложения видят их вместо контактов самого Android",
+    ),
+    (
+        "An app still asks for your contacts first. Those hidden from Android apps in Phone stay out.",
+        "Приложение всё равно сначала запросит доступ к контактам. Контакты, скрытые от Android-приложений в «Телефоне», в список не попадут.",
+    ),
+    (
+        "Could not change the contacts: {why}",
+        "Не удалось изменить доступ к контактам: {why}",
+    ),
+    ("Isolate Android", "Изолировать Android"),
+    (
+        "Android's root becomes an ordinary user of this device",
+        "Суперпользователь (root) Android получит на этом устройстве права обычного пользователя",
+    ),
+    (
+        "Newer and less tested, so it is off unless you turn it on",
+        "Функция новая и мало проверена, поэтому по умолчанию выключена",
+    ),
+    (
+        "Takes effect when Android restarts",
+        "Вступит в силу после перезапуска Android",
+    ),
+    (
+        "Could not change the isolation: {why}",
+        "Не удалось изменить изоляцию: {why}",
+    ),
     (
         "Could not open {name}: {why}",
         "Не удалось открыть {name}: {why}",
@@ -2029,6 +2252,15 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("From", "С"),
     ("Until", "До"),
     ("App icon size", "Размер значков приложений"),
+    ("Icons per row", "Значков в ряду"),
+    (
+        "On the home screen and in the app drawer. A narrow screen shows as many as fit",
+        "На домашнем экране и в меню приложений. На узком экране — столько, сколько поместится",
+    ),
+    (
+        "Icons per row in landscape",
+        "Значков в ряду в горизонтальном положении",
+    ),
     ("App size", "Размер приложений"),
     ("Shell size", "Размер оболочки"),
     ("Default, {size}", "По умолчанию, {size}"),
@@ -2197,6 +2429,23 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Could not save the permission",
         "Не удалось сохранить разрешение",
     ),
+    (
+        "Keyboard shortcuts, screen sharing",
+        "Сочетания клавиш, показ экрана",
+    ),
+    ("Screen sharing", "Показ экрана"),
+    (
+        "Every app asks first",
+        "Каждое приложение сначала спрашивает",
+    ),
+    ("Shared without asking", "Показ без запроса"),
+    (
+        "An app can ask to share the same screens again. Apps that no longer have to ask are listed here.",
+        "Приложение может попросить показывать те же экраны снова. Здесь перечислены приложения, которым больше не нужно спрашивать.",
+    ),
+    ("Unknown app", "Неизвестное приложение"),
+    ("A window", "Окно"),
+    ("Keyboard and mouse", "Клавиатура и мышь"),
     ("Location access", "Доступ к местоположению"),
     ("No GPS", "Нет GPS"),
     (
@@ -2211,6 +2460,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     (
         "Denial asks the first time an app wants your location. Apps that asked are listed here.",
         "Denial спрашивает, когда приложение впервые запрашивает ваше местоположение. Здесь перечислены приложения, которые его запрашивали.",
+    ),
+    (
+        "Denial asks the first time an app wants your location. Apps that asked are listed here. Android apps are not: they ask inside Android.",
+        "Denial спрашивает, когда приложение впервые запрашивает ваше местоположение. Здесь перечислены приложения, которые его запрашивали. Android-приложений здесь нет: они спрашивают внутри Android.",
     ),
     ("{count} satellites", "спутников: {count}"),
     ("Located", "Местоположение определено"),
@@ -2622,6 +2875,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Добавлено. Нажмите «Применить», чтобы использовать.",
     ),
     (
+        "It leaves this list. You can add it again.",
+        "Он исчезнет из этого списка. Добавить его можно снова.",
+    ),
+    (
         "Select a Flutter project containing pubspec.yaml and lib/main.dart.",
         "Выберите проект Flutter с файлами pubspec.yaml и lib/main.dart.",
     ),
@@ -2795,6 +3052,15 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Notification sound", "Звук уведомления"),
     ("Alarm sound", "Звук будильника"),
     ("Notification volume", "Громкость уведомлений"),
+    ("Notification vibration", "Вибрация уведомлений"),
+    (
+        "Android apps, and every app in Silent",
+        "Для Android-приложений, а в режиме «Без звука» — для всех",
+    ),
+    (
+        "Calls and notifications vibrate and make no sound",
+        "Для звонков и уведомлений — только вибрация, без звука",
+    ),
     ("Messages and notifications", "Сообщения и уведомления"),
     ("Alarm volume", "Громкость будильника"),
     ("Alarms and timers", "Будильники и таймеры"),
@@ -2829,6 +3095,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     (
         "The time and date stay on the dark screen",
         "Время и дата остаются на тёмном экране",
+    ),
+    (
+        "How bright the dark screen stays",
+        "Насколько ярким остаётся тёмный экран",
     ),
     ("What it shows", "Что показывать"),
     ("Clock and wallpaper", "Часы и обои"),
