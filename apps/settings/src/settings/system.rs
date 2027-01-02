@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use denial_look::words::{fill, tr};
-use denial_look_gpui::{Icon, icon, solid};
+use denial_look_gpui::{Icon, icon, say, solid};
 use gpui::{
     Context, Div, Focusable, ObjectFit, SharedString, Stateful, StyledImage, Window, div, img,
     prelude::*, px,
@@ -156,7 +156,7 @@ impl Settings {
                             view.note(
                                 fill(
                                     tr("Could not update push notifications: {why}"),
-                                    &[("why", &err)],
+                                    &[("why", &say(err))],
                                 ),
                                 cx,
                             );
@@ -180,7 +180,8 @@ impl Settings {
                     if let Err(said) = clock::set_network(on).await {
                         let _ = this.update(cx, |view, cx| {
                             view.note(
-                                tr("Could not change the clock: {why}").replace("{why}", &said),
+                                tr("Could not change the clock: {why}")
+                                    .replace("{why}", &say(said)),
                                 cx,
                             )
                         });
@@ -201,7 +202,8 @@ impl Settings {
                         view.installed.droidloom = droidloom::starts();
                         match set {
                             Err(said) => view.note(
-                                tr("Could not change Android apps: {why}").replace("{why}", &said),
+                                tr("Could not change Android apps: {why}")
+                                    .replace("{why}", &say(said)),
                                 cx,
                             ),
                             // Set up where it is not, then started.
@@ -249,6 +251,7 @@ impl Settings {
                     denial::put(document, "osk.predictionLanguages", json!(["en"]));
                     denial::put(document, "osk.activePredictionLanguage", json!(null));
                     denial::put(document, "osk.autocorrect", json!(true));
+                    denial::put(document, "osk.autoCapitals", json!(true));
                     denial::put(document, "osk.keyPopup", json!(true));
                     denial::put(document, "osk.resizeApps", json!(false));
                     denial::put(document, "osk.split", json!(true));
@@ -287,7 +290,8 @@ impl Settings {
             if let Err(said) = language::set_system(locale).await {
                 let _ = this.update(cx, |view, cx| {
                     view.note(
-                        tr("Could not change the system's language: {why}").replace("{why}", &said),
+                        tr("Could not change the system's language: {why}")
+                            .replace("{why}", &say(said)),
                         cx,
                     )
                 });
@@ -481,7 +485,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(said) = set {
                     view.note(
-                        tr("Could not change the clock: {why}").replace("{why}", &said),
+                        tr("Could not change the clock: {why}").replace("{why}", &say(said)),
                         cx,
                     );
                 }
@@ -539,7 +543,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(said) = set {
                     view.note(
-                        tr("Could not change the time zone: {why}").replace("{why}", &said),
+                        tr("Could not change the time zone: {why}").replace("{why}", &say(said)),
                         cx,
                     );
                 } else if let Some(code) = country {
@@ -664,7 +668,10 @@ impl Settings {
                 view.push = latest;
                 if let Err(err) = res {
                     view.note(
-                        fill(tr("Could not switch push provider: {why}"), &[("why", &err)]),
+                        fill(
+                            tr("Could not switch push provider: {why}"),
+                            &[("why", &say(err))],
+                        ),
                         cx,
                     );
                 }
@@ -700,7 +707,10 @@ impl Settings {
                 view.push = latest;
                 if let Err(err) = res {
                     view.note(
-                        fill(tr("Could not save server URL: {why}"), &[("why", &err)]),
+                        fill(
+                            tr("Could not save server URL: {why}"),
+                            &[("why", &say(err))],
+                        ),
                         cx,
                     );
                 }
@@ -729,7 +739,10 @@ impl Settings {
                 view.push = latest;
                 if let Err(err) = res {
                     view.note(
-                        fill(tr("Could not save access token: {why}"), &[("why", &err)]),
+                        fill(
+                            tr("Could not save access token: {why}"),
+                            &[("why", &say(err))],
+                        ),
                         cx,
                     );
                 }
@@ -748,7 +761,10 @@ impl Settings {
                 view.push = latest;
                 if let Err(err) = res {
                     view.note(
-                        fill(tr("Could not clear access token: {why}"), &[("why", &err)]),
+                        fill(
+                            tr("Could not clear access token: {why}"),
+                            &[("why", &say(err))],
+                        ),
                         cx,
                     );
                 }
@@ -806,7 +822,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(err) = res {
                     view.note(
-                        fill(tr("Could not revoke app: {why}"), &[("why", &err)]),
+                        fill(tr("Could not revoke app: {why}"), &[("why", &say(err))]),
                         cx,
                     );
                 }
@@ -960,14 +976,16 @@ impl Settings {
         cx.spawn(async move |this, cx| {
             let applied = async {
                 let mut snapshot = link.keyboard().await.map_err(|error| {
-                    tr("Could not change the keyboard layout: {why}").replace("{why}", &error.0)
+                    tr("Could not change the keyboard layout: {why}")
+                        .replace("{why}", &say(error.0))
                 })?;
                 language::set_keyboard_layout(&mut snapshot.settings, &layout, &variant, on)
                     .map_err(|why| tr(why).to_owned())?;
                 link.set_keyboard(snapshot.revision, &snapshot.settings)
                     .await
                     .map_err(|error| {
-                        tr("Could not change the keyboard layout: {why}").replace("{why}", &error.0)
+                        tr("Could not change the keyboard layout: {why}")
+                            .replace("{why}", &say(error.0))
                     })
             }
             .await;
@@ -993,7 +1011,7 @@ impl Settings {
                 if let Err(said) = set {
                     view.country = before;
                     view.note(
-                        tr("Could not change the country: {why}").replace("{why}", &said),
+                        tr("Could not change the country: {why}").replace("{why}", &say(said)),
                         cx,
                     );
                 }

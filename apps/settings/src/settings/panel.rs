@@ -7,7 +7,7 @@
 use denial_look::words::fill;
 use std::rc::Rc;
 
-use denial_look_gpui::{Icon, island};
+use denial_look_gpui::{Icon, island, say};
 use gpui::{Context, Div, SharedString, Window, prelude::*};
 
 use super::monitor::percent;
@@ -289,7 +289,7 @@ impl Settings {
                 Err(denial::Refusal(said)) => view.note(
                     fill(
                         "Could not change the refresh rate: {why}",
-                        &[("why", &said)],
+                        &[("why", &say(said))],
                     ),
                     cx,
                 ),
@@ -342,7 +342,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(denial::Refusal(said)) = answered {
                     view.note(
-                        fill("Could not answer Denial: {why}", &[("why", &said)]),
+                        fill("Could not answer Denial: {why}", &[("why", &say(said))]),
                         cx,
                     );
                 }

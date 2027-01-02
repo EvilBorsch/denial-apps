@@ -25,6 +25,7 @@ use gpui::{
 
 use super::parts::{Face, Fill, ICON, button, secondary};
 use super::{FileClipboard, Files};
+use crate::extract::is_archive;
 use crate::model::{Entry, Location, SortField, ViewMode, format_size};
 use crate::ops::{TransferKind, TransferOutcome, TransferProgress};
 
@@ -201,6 +202,32 @@ impl Files {
                             .into_any_element(),
                         );
                         row_count += 1;
+                    }
+                    let extracts = !entry.is_dir && targets.iter().all(|path| is_archive(path));
+                    if extracts {
+                        let archives = targets.clone();
+                        items.push(
+                            self.ctx_row(
+                                "ctx-extract",
+                                Icon::Unarchive,
+                                tr("Extract here"),
+                                false,
+                                cx,
+                                move |this, _, cx| {
+                                    this.close_context_menu(cx);
+                                    this.start_transfer(
+                                        TransferKind::Extract,
+                                        archives.clone(),
+                                        None,
+                                        cx,
+                                    );
+                                },
+                            )
+                            .into_any_element(),
+                        );
+                        row_count += 1;
+                    }
+                    if !multi || extracts {
                         items.push(divider());
                     }
 
@@ -496,13 +523,13 @@ impl Files {
         }
 
         const MENU_W: f32 = 224.0;
-        let est_h = (row_count as f32 * 34.0 + 36.0).min(self.viewport_height - 16.0);
+        let top = self.status_top + 8.0;
+        let bottom = self.viewport_height - self.gesture_zone - 8.0;
+        let est_h = (row_count as f32 * 34.0 + 36.0).min(bottom - top);
         let x = f32::from(menu.position.x)
             .min((self.viewport_width - MENU_W - 8.0).max(8.0))
             .max(8.0);
-        let y = f32::from(menu.position.y)
-            .min((self.viewport_height - est_h - 8.0).max(8.0))
-            .max(8.0);
+        let y = f32::from(menu.position.y).min(bottom - est_h).max(top);
 
         let card = modal_island(&look)
             .id("context-menu-card")
@@ -516,6 +543,7 @@ impl Files {
             .flex_col()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .on_mouse_up(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .children(items);
 
         Some(
@@ -691,7 +719,9 @@ impl Files {
                 .on_click(|_, _, cx| cx.stop_propagation())
                 .child(content);
             if self.wide {
-                card = card.rounded(px(look.group_radius())).mb(px(16.));
+                card = card
+                    .rounded(px(look.group_radius()))
+                    .mb(px(16. + self.gesture_zone));
             }
             Some(
                 modal_layer(shade)
@@ -849,6 +879,22 @@ impl Files {
                     move |this, window, cx| {
                         this.close_sheet(window, cx);
                         this.inspect_entry(info_entry.clone(), cx);
+                    },
+                ));
+            }
+
+            if !entry.is_dir && targets.iter().all(|path| is_archive(path)) {
+                let archives = targets.clone();
+                rows.push(self.sheet_row(
+                    "act-extract",
+                    Icon::Unarchive,
+                    tr("Extract here"),
+                    false,
+                    None,
+                    cx,
+                    move |this, window, cx| {
+                        this.close_sheet(window, cx);
+                        this.start_transfer(TransferKind::Extract, archives.clone(), None, cx);
                     },
                 ));
             }
@@ -1523,6 +1569,7 @@ impl Transfer {
         let bar = look.spring(springs::SNAPPY, 0.03);
         let task = cx.spawn(async move |this, cx| {
             let job = cx.background_spawn(async move {
+                let _awake = crate::awake::hold().await;
                 crate::ops::run_transfer(kind, sources, destination, worker_cancel, tx)
             });
             // Drain progress events while the background job runs.

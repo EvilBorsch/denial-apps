@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use denial_look::words::fill;
-use denial_look_gpui::{Icon, island};
+use denial_look_gpui::{Icon, island, say};
 use gpui::{Context, Div, Focusable, SharedString, Stateful, Task, Window, prelude::*};
 
 use super::monitor::percent;
@@ -897,7 +897,7 @@ impl Settings {
                     Err(Refusal(why)) => view.note(
                         fill(
                             "Could not apply display configuration: {why}",
-                            &[("why", &why)],
+                            &[("why", &say(why))],
                         ),
                         cx,
                     ),

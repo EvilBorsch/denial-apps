@@ -147,7 +147,7 @@ pub async fn read() -> Option<Status> {
 async fn configure(options: HashMap<&str, Value<'_>>) -> Result<(), String> {
     let bus = Connection::session()
         .await
-        .map_err(|e| format!("session bus unavailable: {e}"))?;
+        .map_err(|e| fill("session bus unavailable: {why}", &[("why", &e.to_string())]))?;
     bus.call_method(Some(NAME), PATH, Some(INTERFACE), "Configure", &(options,))
         .await
         .map_err(|e| e.to_string())?;
@@ -188,7 +188,7 @@ pub async fn set_auth_token(token: Option<&str>) -> Result<(), String> {
 pub async fn revoke(token: &str) -> Result<(), String> {
     let bus = Connection::session()
         .await
-        .map_err(|e| format!("session bus unavailable: {e}"))?;
+        .map_err(|e| fill("session bus unavailable: {why}", &[("why", &e.to_string())]))?;
     bus.call_method(Some(NAME), PATH, Some(INTERFACE), "Revoke", &(token,))
         .await
         .map_err(|e| e.to_string())?;

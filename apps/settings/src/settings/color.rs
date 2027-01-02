@@ -43,14 +43,14 @@ const HUES: usize = 24;
 
 /// What a finger or the mouse does on a pad.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Pad {
+pub(super) enum Pad {
     Down,
     Move,
     Up,
 }
 
 /// What a pad does with where the finger is, as fractions of its size.
-type OnPad = Rc<dyn Fn(&mut Settings, (f32, f32), Pad, &mut Context<Settings>)>;
+pub(super) type OnPad = Rc<dyn Fn(&mut Settings, (f32, f32), Pad, &mut Context<Settings>)>;
 
 #[derive(Default)]
 pub(super) struct ColorPage {
@@ -604,7 +604,12 @@ impl Settings {
     /// A surface over `key`'s element that follows one finger or the mouse
     /// from press to release, claiming the touch so the page does not
     /// scroll under it.
-    fn pad(&self, key: ElementId, cx: &mut Context<Self>, on: OnPad) -> impl IntoElement {
+    pub(super) fn pad(
+        &self,
+        key: ElementId,
+        cx: &mut Context<Self>,
+        on: OnPad,
+    ) -> impl IntoElement {
         let view = cx.weak_entity();
         canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
@@ -744,7 +749,8 @@ impl Settings {
                 if let Err(refusal) = link.set_grade(app.as_deref(), &grade, save).await {
                     let _ = this.update(cx, |view, cx| {
                         view.note(
-                            tr("Could not grade the screen: {why}").replace("{why}", &refusal.0),
+                            tr("Could not grade the screen: {why}")
+                                .replace("{why}", &say(refusal.0)),
                             cx,
                         )
                     });
@@ -771,7 +777,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(refusal) = result {
                     view.note(
-                        tr("Could not use the look: {why}").replace("{why}", &refusal.0),
+                        tr("Could not use the look: {why}").replace("{why}", &say(refusal.0)),
                         cx,
                     );
                 }

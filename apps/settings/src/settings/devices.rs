@@ -490,7 +490,7 @@ impl Settings {
         self.dismiss(window, cx);
         cx.spawn(async move |this, cx| {
             let why = match crate::name::set(&name).await {
-                Err(said) => Some(said),
+                Err(said) => Some(say(said).to_string()),
                 Ok(()) => {
                     let _ = this.update(cx, |view, cx| {
                         if let Some(facts) = &mut view.about.facts {

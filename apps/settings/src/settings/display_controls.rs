@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use denial_look::words::fill;
-use denial_look_gpui::{Icon, island};
+use denial_look_gpui::{Icon, island, say};
 use gpui::{Context, Div, Task, prelude::*};
 use serde_json::{Value, json};
 
@@ -343,7 +343,7 @@ impl Settings {
                     view.note(
                         fill(
                             "Could not change display brightness: {why}",
-                            &[("why", &why)],
+                            &[("why", &say(why))],
                         ),
                         cx,
                     );

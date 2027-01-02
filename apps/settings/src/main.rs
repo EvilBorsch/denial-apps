@@ -1,6 +1,7 @@
 mod about;
 mod apps;
 mod battery;
+mod battery_stats;
 mod bluetooth;
 mod catalog;
 mod clock;
@@ -32,6 +33,7 @@ mod settings;
 mod t3code;
 mod tones;
 mod values;
+mod vibration;
 mod wallhaven;
 mod wallpaper;
 mod weather;

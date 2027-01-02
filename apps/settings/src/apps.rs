@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use denial_look::words::{Language, language};
+use denial_look::words::{Language, fill, language};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct App {
@@ -520,7 +520,7 @@ fn shown_text(text: &str) -> String {
 /// the filesystem of the user's data folder: a file on another one is left
 /// where it is.
 pub fn trash(path: &Path) -> Result<(), String> {
-    trash_into(&data_home().ok_or("no home folder")?.join("Trash"), path)
+    trash_into(&data_home().ok_or("No home folder")?.join("Trash"), path)
 }
 
 fn trash_into(trash: &Path, path: &Path) -> Result<(), String> {
@@ -530,7 +530,12 @@ fn trash_into(trash: &Path, path: &Path) -> Result<(), String> {
     }
     let name = path
         .file_name()
-        .ok_or_else(|| format!("{} has no name", path.display()))?
+        .ok_or_else(|| {
+            fill(
+                "{path} has no name",
+                &[("path", &path.display().to_string())],
+            )
+        })?
         .to_string_lossy()
         .into_owned();
     let date = local_now();
@@ -572,7 +577,10 @@ fn trash_into(trash: &Path, path: &Path) -> Result<(), String> {
             }
         };
     }
-    Err(format!("the trash has too many files named {name}"))
+    Err(fill(
+        "the trash has too many files named {name}",
+        &[("name", &name)],
+    ))
 }
 
 /// `path` as the trash records it: absolute, with bytes outside the

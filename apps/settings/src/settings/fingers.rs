@@ -336,7 +336,7 @@ impl Settings {
             self.note(
                 fill(
                     "Could not keep the names: {why}",
-                    &[("why", &error.to_string())],
+                    &[("why", &say(error.to_string()))],
                 ),
                 cx,
             );

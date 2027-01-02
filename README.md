@@ -26,6 +26,7 @@ profile changes.
 |---|---|
 | [`vector5`](apps/vector5) | Vector5, a web browser for phones and computers, in beta: our own window over Mozilla's Firefox |
 | [`phone`](apps/phone) | Phone: calls, messages and contacts, on Phonewave's dmail, and the notifier for new SMS |
+| [`calculator`](apps/calculator) | Calculator with exact real and complex arithmetic, a scientific keypad and history; by coffeecode and Travis Geisinger |
 | [`camera`](apps/camera) | Camera app: our own raw pipeline, burst photos, front and back cameras |
 | [`clock`](apps/clock) | Desktop and mobile clock app: alarms (with `s2idle` hardware RTC wake), world clock, timers and stopwatch |
 | [`clock-service`](apps/clock-service) | `denial-clockd` (session alarm/timer daemon) and `denial-clock-wake` (`CAP_WAKE_ALARM` system wake helper for `s2idle`) |
@@ -43,10 +44,11 @@ profile changes.
 |---|---|
 | [`denial-clock`](libraries/denial-clock) | Alarm/timer data model, offline `/usr/share/zoneinfo` timezone reader, recurrence math, alarm tones (built in and from files) and D-Bus proxies |
 | [`denial-contacts`](libraries/denial-contacts) | The contacts folder of vCard files, number matching as dmail does, inotify following |
-| [`denial-look`](libraries/denial-look) | Denial's application look: dark and light palettes, floors, radii, motion timings, curves and springs, mobile layout tokens, live settings |
+| [`denial-look`](libraries/denial-look) | Denial's application look: dark and light palettes, floors, radii, motion timings, curves and springs, mobile layout tokens, live settings, the apps' language and how they write the time |
 | [`denial-packages`](libraries/denial-packages) | What `denial-packages` says over D-Bus and its client proxy, for Packages and the notifier |
+| [`denial-places`](libraries/denial-places) | Where files are, for Files and the file chooser: the user's folders, the mounted drives and the room on them, and paths as people read and type them |
 | [`denial-wallpaper`](libraries/denial-wallpaper) | The wallpapers of the home and lock screens, pictures and videos, as Settings and Gallery set them: what a pick changes, as pure functions, and carrying it out |
-| [`denial-look-gpui`](libraries/denial-look-gpui) | The mobile materials as GPUI elements: island, glass group, chip, the text field, shared icons, `motion`, and `island_list`, the virtual list every screen scrolls with |
+| [`denial-look-gpui`](libraries/denial-look-gpui) | The mobile materials as GPUI elements: island, glass group, chip, the text field, shared icons, `motion`, `island_list`, the virtual list every screen scrolls with, and `scroll_bar`, for a list a mouse works |
 
 ### Motion
 
@@ -85,22 +87,44 @@ their READMEs. Output goes to `target/` here.
 
 ## Icons
 
-Each app's launcher icon, `apps/<name>/org.denialwm.<Name>.png`, comes from
-the [Yaru](https://github.com/ubuntu/yaru) icon theme (commit `7f18973e`),
-whose icons are under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They retain
-that license. Phone (`org.denialwm.Calls.png`), Camera, Files, Phone's messages
-(`packaging/org.denialwm.Messages.png`, on their notifications), Packages, Settings
-and Sensors are Yaru's `calls-app`, `camera-app`, `filemanager-app`, `messaging-app`,
-`packages-app`, `settings-app` and `system-monitor-app` from `icons/src/fullcolor/default/apps/` (and `accented/apps/` for `filemanager-app`). Each is the 256-unit drawing of its
-source sheet, with the viewBox cropped to the drawing so it fills its square
-as Android's icons do, rendered at 512 px with `rsvg-convert`. The two of
-Phone are recolored: every hex color with HSL saturation of at least 0.25
-(except Yaru's `#ff0000` guides) has its hue turned by +75° with lightness times
-0.58 for messages (to green), and by +115° with lightness times 0.84 for
-calls (to blue).
+An app's launcher icon is `apps/<name>/org.denialwm.<Name>.png`, 512 px,
+rendered from `apps/<name>/icon.svg`:
 
-Vector5's is its own logo, `apps/vector5/icon.svg`, rendered the same way.
+```sh
+rsvg-convert -w 512 -h 512 apps/files/icon.svg -o apps/files/org.denialwm.Files.png
+rsvg-convert -w 512 -h 512 apps/files/icon-dark.svg -o apps/files/org.denialwm.Files-dark.png
+```
+
+It is light in every theme, as the icons of most other applications are.
+`icon-dark.svg` is the same icon on a dark tile. Its PNG has `-dark` in its name
+and is installed beside the other, where Denial's shell finds it when the user
+picks the dark icons.
+
+Phone's PNG is `org.denialwm.Calls.png`. The icon on its message notifications
+is `apps/phone/packaging/org.denialwm.Messages.png`, from `messages-icon.svg`
+beside it.
+
+They are one set, in the language of Vector5's logo and Denial's mark, and a
+new app's icon follows it:
+
+- The 1024-unit canvas holds one flat tile, the same in every file.
+- The symbol is flat pieces in two colors: lavender `#c7b7fa`, and a strong
+  purple `#8b6ad6` on the light tile or white on the dark one. No black, which is
+  too heavy on white, and no gradients, outlines or highlights. The shell puts
+  shades of the accent in place of the purples, so an icon has no other color.
+- The pieces are blades and crescents, thick in the middle and running out to a
+  point, or a shape cut in two: Settings' gear along the slant of Vector5's bolt,
+  59 degrees, and Clock's dial down the middle. An even gap of about 40 units
+  parts them.
+- One shadow under all the pieces together, the `under` filter, so faint that
+  nobody notices it. It falls on the tile, never on a piece.
+- Its outline alone says which app it is at 32 px: every icon has the same
+  colors.
+
+| | Tile | Pieces | Shadow |
+|---|---|---|---|
+| `icon.svg` | `#ffffff` | `#8b6ad6`, `#c7b7fa` | `#8b6ad6`, 22% |
+| `icon-dark.svg` | `#1d1b27` | `#ffffff`, `#c7b7fa` | black, 50% |
 
 On the phone, an app's `.desktop` file goes in `~/.local/share/applications`
 and its icon in `~/.local/share/icons/hicolor/512x512/apps`; the `Icon=` key
@@ -110,8 +134,7 @@ names it.
 
 The original denial-apps source code is licensed under
 [GPL-3.0-or-later](LICENSE.md), like Denial. Bundled third-party components
-retain their licenses and attribution notices. The Yaru icons are
-[CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), as described above. The shared
+retain their licenses and attribution notices. The shared
 text input includes code adapted from Zed's GPUI example under
 [Apache 2.0](LICENSES/Apache-2.0.txt), with attribution in
 [libraries/denial-look-gpui/src/input.rs](libraries/denial-look-gpui/src/input.rs).

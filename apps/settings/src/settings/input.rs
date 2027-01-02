@@ -6,7 +6,7 @@ use std::time::Duration;
 use denial_look::words::fill;
 use denial_look::{INSET, Look};
 use denial_look_gpui::input::TextInput;
-use denial_look_gpui::{Icon, icon, island, solid};
+use denial_look_gpui::{Icon, icon, island, say, solid};
 use gpui::{Context, Div, Entity, SharedString, Task, div, prelude::*, px};
 
 use super::parts::{ICON, ROW_PAD};
@@ -644,7 +644,10 @@ impl Settings {
         let message = if error == "conflict" {
             "Input settings changed. Reload before editing again.".to_owned()
         } else {
-            fill("Could not apply input settings: {why}", &[("why", &error)])
+            fill(
+                "Could not apply input settings: {why}",
+                &[("why", &say(error))],
+            )
         };
         self.note(message, cx);
     }

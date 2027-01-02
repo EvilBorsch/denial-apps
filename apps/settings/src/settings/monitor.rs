@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use denial_look::words::fill;
-use denial_look_gpui::{Icon, island};
+use denial_look_gpui::{Icon, island, say};
 use gpui::{AsyncWindowContext, Context, Div, SharedString, WeakEntity, prelude::*};
 
 use super::panel::hertz;
@@ -172,7 +172,7 @@ impl Settings {
                 Err(denial::Refusal(said)) => view.note(
                     fill(
                         "Could not change the refresh rate: {why}",
-                        &[("why", &said)],
+                        &[("why", &say(said))],
                     ),
                     cx,
                 ),
