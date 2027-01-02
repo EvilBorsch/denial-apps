@@ -21,6 +21,10 @@ search and clipboard state intact across resizes:
     (arrows, `Enter`, `Backspace`/`Alt+Up`, `F2` rename, `Ctrl+C`/`X`/`V`,
     `Delete` trash, `Shift+Delete` permanent delete, `Ctrl+H` hidden files,
     `Ctrl+A` select all, `F5`/`Ctrl+R` refresh).
+  - A scroll bar at the list's right, also in a narrow window with a mouse:
+    drag it, or press beside it to go there.
+  - Files dragged onto a folder or Trash move there; dragged out of the
+    window, the app under the pointer takes them (`files/carried.rs`).
   - Toggleable right-hand Preview and Properties inspector showing decoded
     image previews, UTF-8 text/code previews, async recursive folder totals,
     permissions, and symlink targets.
@@ -40,12 +44,21 @@ search and clipboard state intact across resizes:
   text previews, FreeDesktop Trash (`~/.local/share/Trash`), copy/move (with
   cross-device fallback and collision-safe naming), and deletion all run off
   the main thread.
+- A copy is called `NAME.part` until all of it is on the disk, then takes its
+  name; one that fails or is cancelled is removed. A move to another drive
+  deletes the original only after that. Copies keep the original's dates.
 - The active directory is watched with Linux `inotify`, refreshing
   automatically when external apps write or remove files.
 - List and Grid views use virtual GPUI lists (`denial_look_gpui::island_list`
   and `grid_row`). The main screens are wrapped in a `.cached(...)` view, and
   active file transfers run in their own `Transfer` entity so progress ticks
   never redraw the file list underneath.
+- Copy and Cut put the files themselves on the clipboard, so another app
+  pastes the files. Copy path puts their paths there as text.
+- Extract here, on an archive (zip, 7z, rar, cpio, tar and its compressed
+  forms), takes it out into a new folder beside it, named as the archive
+  without its ending, with libarchive's `bsdtar` (`extract.rs`). An archive
+  with a password, or one that cannot be read, says so and leaves no folder.
 - Image thumbnails (PNG, JPEG, WebP, GIF, BMP, EXIF-oriented) are decoded once
   at up to 240 px on a dedicated worker thread and cached on disk in
   `~/.cache/denial-files/thumbnails`.
@@ -63,7 +76,4 @@ passed.
 Phones receive Files via Phonewave's `denial-apps` recipe
 (`denial-app-files`).
 
-The launcher icon is Yaru's `filemanager-app` from commit `7f18973e`
-(`icons/src/fullcolor/accented/apps/filemanager-app.svg`, with the accent
-placeholder filled with Yaru's default `#e95420`); see "Icons" in the
-repository's README.
+The launcher icon is `icon.svg`; see "Icons" in the repository's README.
