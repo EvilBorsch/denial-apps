@@ -1710,6 +1710,29 @@ mod tests {
     }
 
     #[test]
+    fn file_sizes_read_in_russian() {
+        use denial_look::words::{follow, register_russian};
+
+        let folder = tempfile::tempdir().unwrap();
+        for (name, size) in [
+            ("1.txt", 999),
+            ("2.odt", 1_500),
+            ("3.jpg", 25_000_000),
+            ("4.mkv", 3_200_000_000),
+            ("5.img", 1_200_000_000_000),
+        ] {
+            let file = std::fs::File::create(folder.path().join(name)).unwrap();
+            file.set_len(size).unwrap();
+        }
+        register_russian(crate::words::RUSSIAN);
+        follow(&json!({"localization": {"locale": "russian"}}));
+        let entries = read(folder.path()).unwrap();
+        follow(&json!({"localization": {"locale": "english"}}));
+        let sizes: Vec<_> = entries.iter().map(|entry| entry.size.as_str()).collect();
+        assert_eq!(sizes, ["999 Б", "1.5 КБ", "25 МБ", "3.2 ГБ", "1.2 ТБ"]);
+    }
+
+    #[test]
     fn paths_are_told_from_names() {
         assert!(is_path("/etc/fstab"));
         assert!(is_path("~"));

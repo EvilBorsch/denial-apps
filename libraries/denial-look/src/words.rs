@@ -50,7 +50,8 @@ pub fn load() {
     follow(&crate::settings());
 }
 
-pub(crate) fn follow(settings: &Value) {
+/// Берёт язык из уже прочитанных настроек Denial.
+pub fn follow(settings: &Value) {
     let language = match settings["localization"]["locale"].as_str() {
         Some("english") => Language::English,
         Some("simplifiedChinese") => Language::Chinese,

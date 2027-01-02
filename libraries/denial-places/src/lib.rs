@@ -421,9 +421,9 @@ fn hex_nibble(b: u8) -> Option<u8> {
 }
 
 pub fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
+    const UNITS: [&str; 4] = ["{size} kB", "{size} MB", "{size} GB", "{size} TB"];
     if bytes < 1000 {
-        return format!("{bytes} B");
+        return fill("{size} B", &[("size", &bytes.to_string())]);
     }
     let mut value = bytes as f64 / 1000.0;
     let mut unit = 0;
@@ -431,11 +431,12 @@ pub fn format_size(bytes: u64) -> String {
         value /= 1000.0;
         unit += 1;
     }
-    if value < 10.0 {
-        format!("{value:.1} {}", UNITS[unit])
+    let size = if value < 10.0 {
+        format!("{value:.1}")
     } else {
-        format!("{value:.0} {}", UNITS[unit])
-    }
+        format!("{value:.0}")
+    };
+    fill(UNITS[unit], &[("size", &size)])
 }
 
 /// Natural case-insensitive comparison: numeric runs compare by value so
