@@ -749,7 +749,8 @@ impl Settings {
                 if let Err(refusal) = link.set_grade(app.as_deref(), &grade, save).await {
                     let _ = this.update(cx, |view, cx| {
                         view.note(
-                            tr("Could not grade the screen: {why}").replace("{why}", &refusal.0),
+                            tr("Could not grade the screen: {why}")
+                                .replace("{why}", &say(refusal.0)),
                             cx,
                         )
                     });
@@ -776,7 +777,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(refusal) = result {
                     view.note(
-                        tr("Could not use the look: {why}").replace("{why}", &refusal.0),
+                        tr("Could not use the look: {why}").replace("{why}", &say(refusal.0)),
                         cx,
                     );
                 }

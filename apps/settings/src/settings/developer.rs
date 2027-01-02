@@ -393,7 +393,10 @@ impl Settings {
                     Ok(state) => view.developer.state = Some(state),
                     Err(Refusal(said)) => {
                         eprintln!("settings: {ask:?}: {said}");
-                        view.note(fill("Denial said: {message}", &[("message", &said)]), cx);
+                        view.note(
+                            fill("Denial said: {message}", &[("message", &say(said))]),
+                            cx,
+                        );
                     }
                 }
                 cx.notify();

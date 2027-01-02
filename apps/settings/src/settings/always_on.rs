@@ -266,7 +266,7 @@ impl Settings {
                 view.always_on.busy = false;
                 if let Err(why) = changed {
                     view.note(
-                        fill("Could not change the app: {why}", &[("why", &why)]),
+                        fill("Could not change the app: {why}", &[("why", &say(why))]),
                         cx,
                     );
                 }

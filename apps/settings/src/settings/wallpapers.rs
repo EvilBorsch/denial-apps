@@ -871,7 +871,7 @@ impl Settings {
                     view.note(
                         fill(
                             "Could not place the wallpaper: {why}",
-                            &[("why", &error.to_string())],
+                            &[("why", &say(error.to_string()))],
                         ),
                         cx,
                     );
@@ -1635,7 +1635,10 @@ impl Settings {
                 match file {
                     Ok(file) => view.take_download(file, places, cx),
                     Err(why) => view.note(
-                        fill("Could not download the wallpaper: {why}", &[("why", &why)]),
+                        fill(
+                            "Could not download the wallpaper: {why}",
+                            &[("why", &say(why))],
+                        ),
                         cx,
                     ),
                 }

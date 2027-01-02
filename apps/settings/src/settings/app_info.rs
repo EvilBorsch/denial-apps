@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use denial_look::words::{fill, tr};
-use denial_look_gpui::{Icon, island, solid};
+use denial_look_gpui::{Icon, island, say, solid};
 use futures_lite::StreamExt;
 use gpui::{
     Context, Div, FontWeight, ObjectFit, SharedString, StyledImage, Task, div, img, prelude::*, px,
@@ -415,7 +415,10 @@ impl Settings {
                 self.app_info.read = None;
                 self.follow_app_info(cx);
             }
-            Err(why) => self.note(fill("Could not uninstall: {why}", &[("why", &why)]), cx),
+            Err(why) => self.note(
+                fill("Could not uninstall: {why}", &[("why", &say(why))]),
+                cx,
+            ),
         }
         cx.notify();
     }
@@ -432,7 +435,7 @@ impl Settings {
     ) {
         if let Err(error) = start(program, &package) {
             return self.note(
-                fill("Could not open Packages: {why}", &[("why", &error)]),
+                fill("Could not open Packages: {why}", &[("why", &say(error))]),
                 cx,
             );
         }

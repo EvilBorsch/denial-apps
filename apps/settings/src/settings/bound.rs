@@ -919,7 +919,7 @@ impl Settings {
                             "Could not change {what}: {why}",
                             &[
                                 ("what", &say("Application audio").to_lowercase()),
-                                ("why", &why),
+                                ("why", &say(why)),
                             ],
                         ),
                         cx,

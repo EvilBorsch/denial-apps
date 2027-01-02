@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use async_channel::Sender;
 use async_io::Async;
+use denial_look::words::fill;
 use futures_lite::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use serde_json::{Value, json};
 use std::os::unix::net::UnixStream;
@@ -201,7 +202,7 @@ impl ConfiguredOutput {
     fn apply_payload(&self) -> Result<Value, Refusal> {
         let mode = self
             .mode()
-            .ok_or_else(|| Refusal(format!("{} has no display mode", self.name)))?;
+            .ok_or_else(|| Refusal(fill("{name} has no display mode", &[("name", &self.name)])))?;
         Ok(json!({
             "name": self.name,
             "enabled": self.enabled,

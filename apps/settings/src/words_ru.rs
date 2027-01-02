@@ -380,6 +380,21 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Droidloom's setup did not finish",
         "Настройка Droidloom не завершена",
     ),
+    (
+        "Droidloom is not set up for this account yet",
+        "Droidloom ещё не настроен для этой учётной записи",
+    ),
+    (
+        "Droidloom did not start within {seconds} seconds",
+        "Droidloom не запустился за {seconds} с",
+    ),
+    ("Droidloom failed to start", "Droidloom не запустился"),
+    (
+        "Droidloom stopped while it started",
+        "Droidloom остановился во время запуска",
+    ),
+    ("Droidloom does not run", "Droidloom не запущен"),
+    ("Droidloom did not answer", "Droidloom не ответил"),
     ("Android said: {why}", "Ответ Android: {why}"),
     (
         "Android is not set up yet. Start sets it up; it asks for your password once.",
@@ -1372,6 +1387,12 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Uninstall", "Удалить"),
     ("Uninstalled", "Удалено"),
     ("Could not uninstall: {why}", "Не удалось удалить: {why}"),
+    ("flatpak failed", "сбой flatpak"),
+    ("{path} has no name", "у {path} нет имени"),
+    (
+        "the trash has too many files named {name}",
+        "в корзине слишком много файлов с именем {name}",
+    ),
     ("Could not open Packages: {why}", "Не удалось открыть «Пакеты»: {why}"),
     ("Flatpak, for you", "Flatpak, для текущего пользователя"),
     ("Flatpak, for everyone", "Flatpak, для всех пользователей"),
@@ -1457,6 +1478,10 @@ pub static RUSSIAN: &[(&str, &str)] = &[
     ("Could not save access token: {why}", "Не удалось сохранить токен доступа: {why}"),
     ("Could not clear access token: {why}", "Не удалось очистить токен доступа: {why}"),
     ("Could not revoke app: {why}", "Не удалось отозвать доступ у приложения: {why}"),
+    (
+        "session bus unavailable: {why}",
+        "сеансовая шина недоступна: {why}",
+    ),
     ("Change PIN", "Сменить PIN-код"),
     ("Change the PIN", "Изменить PIN-код"),
     ("Change", "Изменить"),
@@ -2313,6 +2338,9 @@ pub static RUSSIAN: &[(&str, &str)] = &[
         "Denial kept no way back",
         "Denial не сохранил прежнее состояние",
     ),
+    ("Display mode unavailable", "Режим экрана недоступен"),
+    ("Display disconnected", "Экран не подключён"),
+    ("{name} has no display mode", "У экрана {name} нет режима"),
     ("deniald closed the connection", "deniald закрыл соединение"),
     ("Code", "Код"),
     ("Network name", "Имя сети"),
@@ -3193,6 +3221,27 @@ mod tests {
             .filter(|english| !chinese.contains(english))
             .collect();
         assert_eq!(unknown, Vec::<&str>::new());
+    }
+
+    /// Причины отказа, которые на других страницах называют сами Настройки:
+    /// их подставляют в переведённое «Не удалось…: {why}».
+    #[test]
+    fn reasons_settings_gives_are_here() {
+        for why in [
+            "Display disconnected",
+            "Display mode unavailable",
+            "{name} has no display mode",
+            "No home folder",
+            "{path} has no name",
+            "the trash has too many files named {name}",
+            "flatpak failed",
+            "session bus unavailable: {why}",
+        ] {
+            assert!(
+                super::RUSSIAN.iter().any(|(english, _)| *english == why),
+                "{why}"
+            );
+        }
     }
 
     /// No word the app translates is left in English.

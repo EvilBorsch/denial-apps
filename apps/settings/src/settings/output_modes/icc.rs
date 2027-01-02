@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use denial_look_gpui::island;
+use denial_look_gpui::{island, say};
 use gpui::{Context, Div, PathPromptOptions, SharedString, prelude::*};
 
 use super::super::{Dialog, Settings};
@@ -139,7 +139,7 @@ impl Settings {
                     cx.notify();
                 }
                 Err(refusal) => view.note(
-                    tr("Could not use the profile: {why}").replace("{why}", &refusal.0),
+                    tr("Could not use the profile: {why}").replace("{why}", &say(refusal.0)),
                     cx,
                 ),
             });

@@ -387,7 +387,7 @@ impl Settings {
                     Err(error) => view.note(
                         fill(
                             "Could not add the sound: {why}",
-                            &[("why", &error.to_string())],
+                            &[("why", &say(error.to_string()))],
                         ),
                         cx,
                     ),
@@ -441,7 +441,7 @@ impl Settings {
                     view.note(
                         fill(
                             "Could not remove the sound: {why}",
-                            &[("why", &error.to_string())],
+                            &[("why", &say(error.to_string()))],
                         ),
                         cx,
                     );

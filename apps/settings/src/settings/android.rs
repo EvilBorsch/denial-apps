@@ -294,7 +294,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 if let Err(why) = set {
                     view.android.games = Some(before);
-                    view.note(fill("Android said: {why}", &[("why", &why)]), cx);
+                    view.note(fill("Android said: {why}", &[("why", &say(why))]), cx);
                 }
                 cx.notify();
             });
@@ -893,7 +893,7 @@ impl Settings {
                 fill("Version {version}", &[("version", &details.version)]).into()
             }
             (None, Some(Ok(_))) => SharedString::default(),
-            (None, Some(Err(why))) => why.clone().into(),
+            (None, Some(Err(why))) => say(why.clone()),
             (None, None) if ready => tr("Reading…").into(),
             (None, None) => tr("Android does not run").into(),
         };
@@ -1127,7 +1127,7 @@ impl Settings {
                     view.note(
                         fill(
                             "Could not open {name}: {why}",
-                            &[("name", &app.name), ("why", &why)],
+                            &[("name", &app.name), ("why", &say(why))],
                         ),
                         cx,
                     );
@@ -1157,7 +1157,7 @@ impl Settings {
             let _ = this.update(cx, |view, cx| {
                 view.android.busy = None;
                 match done {
-                    Err(why) => view.note(fill("Android said: {why}", &[("why", &why)]), cx),
+                    Err(why) => view.note(fill("Android said: {why}", &[("why", &say(why))]), cx),
                     Ok(()) if action == Action::Uninstall => {
                         view.android.details.remove(&package);
                         view.android.apps.retain(|app| {
@@ -1245,7 +1245,7 @@ impl Settings {
                 view.android.clearing_google_play = false;
                 match cleared {
                     Ok(()) => view.start_android(true, cx),
-                    Err(why) => view.note(fill("Android said: {why}", &[("why", &why)]), cx),
+                    Err(why) => view.note(fill("Android said: {why}", &[("why", &say(why))]), cx),
                 }
                 cx.notify();
             });

@@ -8,6 +8,7 @@
 use std::rc::Rc;
 
 use denial_look::words::fill;
+use denial_look_gpui::say;
 use gpui::{Context, SharedString};
 
 use super::monitor::{percent, same};
@@ -144,7 +145,7 @@ impl Settings {
                     view.ask_keep(token, percent(scale), percent(back), cx)
                 }
                 Err(denial::Refusal(said)) => view.note(
-                    fill("Could not change the scale: {why}", &[("why", &said)]),
+                    fill("Could not change the scale: {why}", &[("why", &say(said))]),
                     cx,
                 ),
             });

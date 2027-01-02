@@ -19,6 +19,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use denial_look::words::fill;
 use serde_json::{Value, json};
 use zbus::Connection;
 
@@ -541,9 +542,9 @@ pub async fn start(restart: bool) -> Result<(), String> {
     let asked = Instant::now();
     while job_pending(&bus, &job).await {
         if asked.elapsed() > START {
-            return Err(format!(
-                "Droidloom did not start within {} seconds",
-                START.as_secs()
+            return Err(fill(
+                "Droidloom did not start within {seconds} seconds",
+                &[("seconds", &START.as_secs().to_string())],
             ));
         }
         async_io::Timer::after(JOB_POLL).await;
@@ -740,7 +741,16 @@ mod tests {
     /// страница Android подставляет их в переведённое сообщение.
     #[test]
     fn its_own_reasons_read_in_each_language() {
-        for why in ["Not allowed", &setup_failure("")] {
+        for why in [
+            "Not allowed",
+            NOT_SET_UP,
+            &setup_failure(""),
+            "Droidloom does not run",
+            "Droidloom did not answer",
+            "Droidloom did not start within {seconds} seconds",
+            "Droidloom failed to start",
+            "Droidloom stopped while it started",
+        ] {
             for words in [crate::words::CHINESE, crate::words_ru::RUSSIAN] {
                 assert!(words.iter().any(|(english, _)| *english == why), "{why}");
             }
